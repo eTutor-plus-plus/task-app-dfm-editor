@@ -569,6 +569,15 @@ test('keeps the layout stable when the same model is rendered twice', async ({ p
   expect(await graph.evaluate(inspectGraphLayout)).toEqual(first)
 })
 
+test('shows a localized tooltip for formatting', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Formatieren' }))
+    .toHaveAttribute('title', 'DFM-Quelltext übersichtlich formatieren')
+  await page.getByRole('button', { name: 'English' }).click()
+  await expect(page.getByRole('button', { name: 'Prettify' }))
+    .toHaveAttribute('title', 'Format DFM source for readability')
+})
+
 test('formats shared and cross levels like descriptive levels', async ({ page }) => {
   await page.goto('/')
   await page.locator('.cm-content').fill(

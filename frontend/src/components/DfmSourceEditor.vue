@@ -252,7 +252,7 @@ onBeforeUnmount(() => editor?.destroy())
           @import="importSource"
           @error="importError = $event"
         />
-        <button class="format-button" type="button" @click="prettify">
+        <button class="format-button" type="button" :title="translate(locale, 'formatSource')" @click="prettify">
           {{ translate(locale, locale === 'de' ? 'format' : 'prettify') }}
         </button>
         <CopyButton
