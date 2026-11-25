@@ -2,8 +2,7 @@ const translations = {
   de: {
     appDescription: 'Eigenständiger Editor zum Eingeben und Visualisieren von Dimensionalen Faktenmodellen (DFM).',
     loadExample: 'Beispiel laden',
-    switchToEnglish: 'Sprache auf Englisch umstellen',
-    switchToGerman: 'Sprache auf Deutsch umstellen',
+    language: 'Sprache',
     languageEnglish: 'English',
     languageGerman: 'Deutsch',
     input: 'EINGABE',
@@ -42,8 +41,7 @@ const translations = {
   en: {
     appDescription: 'Standalone editor for entering and visualizing Dimensional Fact Models (DFM).',
     loadExample: 'Load example',
-    switchToEnglish: 'Switch language to English',
-    switchToGerman: 'Switch language to German',
+    language: 'Language',
     languageEnglish: 'English',
     languageGerman: 'Deutsch',
     input: 'INPUT',

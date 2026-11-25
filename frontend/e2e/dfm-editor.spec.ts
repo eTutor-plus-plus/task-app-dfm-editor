@@ -289,7 +289,7 @@ test('exports a PNG using a localized download icon', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Ausführen' }).click()
   await expect(exportButton).toBeEnabled()
-  await page.getByRole('button', { name: 'Sprache auf Englisch umstellen' }).click()
+  await page.getByRole('button', { name: 'English' }).click()
   const englishExportButton = page.getByRole('button', { name: 'Export PNG' })
   await expect(englishExportButton).toHaveAttribute('title', 'Export PNG')
 
@@ -340,7 +340,7 @@ test('shows localized feedback when copying the DFM source fails', async ({ page
     })
   })
 
-  await page.getByRole('button', { name: 'Sprache auf Englisch umstellen' }).click()
+  await page.getByRole('button', { name: 'English' }).click()
   const copyButton = page.getByRole('button', { name: 'Copy DFM source to clipboard' })
   const feedback = page.locator('.source-editor-container').getByRole('status')
   await expect(copyButton).toHaveAttribute('title', 'Copy DFM source to clipboard')
@@ -383,12 +383,51 @@ test('restarts copy feedback on repeated clicks and clears it when the source ch
   await expect(page.locator('.source-editor-container').getByRole('status')).toHaveText('')
 })
 
+test('switches languages accessibly without saving the selection', async ({ page }) => {
+  await page.goto('/')
+  const german = page.getByRole('button', { name: 'Deutsch' })
+  const english = page.getByRole('button', { name: 'English' })
+
+  await expect(page.getByRole('group', { name: 'Sprache' })).toBeVisible()
+  await expect(german).toHaveAttribute('aria-pressed', 'true')
+  await expect(english).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+  await english.focus()
+  await page.keyboard.press('Space')
+  await expect(page.getByRole('group', { name: 'Language' })).toBeVisible()
+  await expect(german).toHaveAttribute('aria-pressed', 'false')
+  await expect(english).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(page.getByRole('button', { name: 'Run' })).toBeVisible()
+
+  await german.click()
+  await expect(german).toHaveAttribute('aria-pressed', 'true')
+  await expect(english).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+  await expect(page.getByRole('button', { name: 'Ausführen' })).toBeVisible()
+
+  await english.click()
+  await page.reload()
+  await expect(german).toHaveAttribute('aria-pressed', 'true')
+  await expect(english).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+})
+
+test('keeps the language switch usable on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto('/')
+  await expect(page.getByRole('group', { name: 'Sprache' })).toBeVisible()
+  await page.getByRole('button', { name: 'English' }).click()
+  await expect(page.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+})
+
 test('shows the editor and graph without a notes area', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'DFM-Notation' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'DFM Model' })).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Notizen zum Modell' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Sprache auf Englisch umstellen' }).click()
+  await page.getByRole('button', { name: 'English' }).click()
   await expect(page.getByRole('textbox', { name: 'Model notes' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Copy DFM source to clipboard' })).toBeVisible()
 })

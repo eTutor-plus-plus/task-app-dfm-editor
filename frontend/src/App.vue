@@ -43,10 +43,6 @@ const elementCount = computed(() => {
 
 let requestController: AbortController | undefined
 
-function toggleLocale() {
-  locale.value = locale.value === 'de' ? 'en' : 'de'
-}
-
 function resetEditor() {
   requestController?.abort()
   requestController = undefined
@@ -157,14 +153,27 @@ onBeforeUnmount(() => {
         <h1>DFM Editor</h1>
       </div>
       <div class="topbar-actions">
-        <button
-          class="language-button"
-          type="button"
-          :aria-label="translate(locale, locale === 'de' ? 'switchToEnglish' : 'switchToGerman')"
-          @click="toggleLocale"
-        >
-          {{ translate(locale, locale === 'de' ? 'languageEnglish' : 'languageGerman') }}
-        </button>
+        <span id="language-label" class="language-label">{{ translate(locale, 'language') }}</span>
+        <div class="language-switch" role="group" aria-labelledby="language-label">
+          <button
+            class="language-button"
+            type="button"
+            lang="de"
+            :aria-label="translate(locale, 'languageGerman')"
+            :aria-pressed="locale === 'de'"
+            :title="translate(locale, 'languageGerman')"
+            @click="locale = 'de'"
+          >DE</button>
+          <button
+            class="language-button"
+            type="button"
+            lang="en"
+            :aria-label="translate(locale, 'languageEnglish')"
+            :aria-pressed="locale === 'en'"
+            :title="translate(locale, 'languageEnglish')"
+            @click="locale = 'en'"
+          >EN</button>
+        </div>
       </div>
     </header>
 
