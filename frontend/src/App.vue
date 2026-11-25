@@ -188,7 +188,7 @@ onBeforeUnmount(() => {
             {{ status }}
           </span>
         </div>
-        <DfmSourceEditor v-model="source" :locale="locale" @load-example="source = example" />
+        <DfmSourceEditor v-model="source" :locale="locale" />
         <div class="editor-actions">
           <button class="run-button" type="button" :disabled="isLoading" @click="visualize">
             {{ translate(locale, 'execute') }}

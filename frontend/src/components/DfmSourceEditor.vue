@@ -5,16 +5,17 @@ import { indentWithTab } from '@codemirror/commands'
 import { foldService, StreamLanguage } from '@codemirror/language'
 import { countColumn, EditorState } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
-import { translate, type Locale } from '../i18n'
+import { translate, type Locale, type TranslationKey } from '../i18n'
 import CopyButton from './CopyButton.vue'
+import ImportButton from './ImportButton.vue'
 
 const props = defineProps<{ modelValue: string; locale: Locale }>()
 const emit = defineEmits<{
   'update:modelValue': [value: string]
-  loadExample: []
 }>()
 
 const host = ref<HTMLDivElement | null>(null)
+const importError = ref<TranslationKey | null>(null)
 let editor: EditorView | undefined
 
 // markers in front of a level name, e.g. {descriptive} zipCode
@@ -172,11 +173,23 @@ function prettify() {
 }
 
 watch(() => props.modelValue, (value) => {
+  importError.value = null
   if (!editor || editor.state.doc.toString() === value) return
   editor.dispatch({
     changes: { from: 0, to: editor.state.doc.length, insert: value },
   })
 })
+
+// A transaction keeps the replaced content reachable through the editor's undo history.
+function importSource(text: string) {
+  if (!editor) return
+  editor.dispatch({
+    changes: { from: 0, to: editor.state.doc.length, insert: text },
+    selection: { anchor: 0 },
+    scrollIntoView: true,
+  })
+  editor.focus()
+}
 
 onMounted(() => {
   if (!host.value) return
@@ -232,10 +245,13 @@ onBeforeUnmount(() => editor?.destroy())
 <template>
   <div class="source-editor-container">
     <div class="editor-toolbar">
-      <button class="example-button" type="button" @click="emit('loadExample')">
-        {{ translate(locale, 'loadExample') }}
-      </button>
       <div class="editor-format-actions">
+        <ImportButton
+          :locale="locale"
+          :has-content="modelValue.trim() !== ''"
+          @import="importSource"
+          @error="importError = $event"
+        />
         <button class="format-button" type="button" @click="prettify">
           {{ translate(locale, locale === 'de' ? 'format' : 'prettify') }}
         </button>
@@ -247,6 +263,7 @@ onBeforeUnmount(() => editor?.destroy())
         />
       </div>
     </div>
+    <p v-if="importError" class="import-error" role="alert">{{ translate(locale, importError) }}</p>
     <div ref="host" class="source-editor" :aria-label="translate(locale, 'editorLabel')" />
   </div>
 </template>

@@ -14,6 +14,8 @@ Der Editor unterstützt Zeilenkommentare mit `//` (Syntax-Highlighting, Umschalt
 
 Eingerückte Blöcke (z. B. `fact`, `dimension`, `hierarchy`) lassen sich über die Pfeile neben den Zeilennummern ein- und ausklappen; das Einklappen richtet sich nach der Einrückung, daher zuerst formatieren.
 
+Über das Import-Symbol oberhalb des Editors lässt sich eine lokale Textdatei (`.dfm` oder `.txt`, UTF-8, höchstens 100 KB wie das Request-Limit des Backends) laden. Die Datei wird nur im Browser gelesen und nicht hochgeladen, ersetzt nach Bestätigung den Editorinhalt (mit `Strg+Z` rückgängig zu machen) und wird erst mit **Ausführen** ans Backend gesendet.
+
 Fakt-Dimension-Verbindungen können optional oder mehrfach sein, z. B. `Sales (-) Time;`, `Sales = Time;` oder `Sales (-[soldat]-) Time;`. Mehrere Rollen zur selben Dimension sind möglich (`Invoice -[shipping]- Customer; Invoice -[billing]- Customer;`); unterschiedliche parallele Verbindungen werden getrennt dargestellt. Diese Funktionen benötigen Core ab Version 1.6.0.
 
 Rekursive Hierarchien unterstützen optionale Verbindungen, beispielsweise `worker (-[supervisor]-) worker;`. Mehrfache rekursive Verbindungen (`=`) sind nicht zulässig; zwischen verschiedenen Levels bleiben mehrfache Verbindungen möglich.

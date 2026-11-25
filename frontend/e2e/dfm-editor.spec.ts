@@ -422,6 +422,101 @@ test('keeps the language switch usable on a narrow screen', async ({ page }) => 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
 })
 
+async function importFile(page: Page, name: string, content: Buffer | string) {
+  const chooserPromise = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: /^(DFM-Datei importieren|Import DFM file)$/ }).click()
+  const chooser = await chooserPromise
+  await chooser.setFiles({
+    name,
+    mimeType: 'text/plain',
+    buffer: typeof content === 'string' ? Buffer.from(content) : content,
+  })
+}
+
+async function editorText(page: Page) {
+  return (await page.locator('.cm-line').allInnerTexts()).join('\n')
+}
+
+test('imports a text file into the editor after confirming the replacement', async ({ page }) => {
+  const requests = await mockParseApi(page, scenarios[0].graph)
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Beispiel laden' })).toHaveCount(0)
+  const importButton = page.getByRole('button', { name: 'DFM-Datei importieren' })
+  await expect(importButton).toHaveAttribute('title', 'DFM-Datei importieren')
+  await expect(importButton).toHaveText('')
+
+  const dialogs: string[] = []
+  page.once('dialog', async (dialog) => {
+    dialogs.push(dialog.message())
+    await dialog.dismiss()
+  })
+  await importFile(page, 'cancelled.dfm', 'fact Cancelled;\n')
+  await expect.poll(() => dialogs).toEqual(['Der aktuelle Inhalt des Editors wird durch die Datei ersetzt. Fortfahren?'])
+  expect(await editorText(page)).toContain('fact Sales')
+
+  page.once('dialog', (dialog) => dialog.accept())
+  await importFile(page, 'MODEL.DFM', 'fact Umsatz {\r\n  Betrag;\r\n};\r\n')
+  await expect(page.locator('.cm-line', { hasText: 'fact Umsatz' })).toBeVisible()
+  expect(await editorText(page)).not.toContain('Sales')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  expect(requests).toEqual([])
+
+  await page.getByRole('button', { name: 'Ausführen' }).click()
+  await expect.poll(() => requests.map((request) => request.trim()))
+    .toEqual(['fact Umsatz {\n  Betrag;\n};'])
+
+  await page.locator('.cm-content').click()
+  await page.keyboard.press('Control+z')
+  await expect(page.locator('.cm-line', { hasText: 'fact Sales' })).toBeVisible()
+})
+
+test('imports into an empty editor without asking and localizes the tooltip', async ({ page }) => {
+  page.on('dialog', () => {
+    throw new Error('No confirmation expected for an empty editor')
+  })
+  await page.goto('/')
+  await page.locator('.cm-content').fill('')
+  await page.getByRole('button', { name: 'English' }).click()
+  const importButton = page.getByRole('button', { name: 'Import DFM file' })
+  await expect(importButton).toHaveAttribute('title', 'Import DFM file')
+
+  await importFile(page, 'notes.txt', 'fact Sales;\n')
+  await expect(page.locator('.cm-line', { hasText: 'fact Sales;' })).toBeVisible()
+})
+
+test('rejects files that are unsupported, too large, or not UTF-8 text', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.cm-line', { hasText: 'fact Sales' })).toBeVisible()
+  const before = await editorText(page)
+  const alert = page.getByRole('alert')
+  const rejected = [
+    { name: 'model.pdf', content: '%PDF-1.7', message: 'Es können nur Textdateien (.dfm oder .txt) importiert werden.' },
+    { name: 'large.dfm', content: Buffer.alloc(102_401, 'a'), message: 'Die Datei ist zu groß. Erlaubt sind höchstens 100 KB.' },
+    { name: 'latin1.dfm', content: Buffer.from([0x66, 0xe4, 0x63, 0x74]), message: 'Die Datei konnte nicht gelesen werden. Sie muss UTF-8-Text enthalten.' },
+    { name: 'binary.txt', content: Buffer.from('fact A;\0'), message: 'Die Datei konnte nicht gelesen werden. Sie muss UTF-8-Text enthalten.' },
+  ]
+
+  for (const file of rejected) {
+    await importFile(page, file.name, file.content)
+    await expect(alert).toHaveText(file.message)
+    expect(await editorText(page)).toBe(before)
+  }
+
+  await page.getByRole('button', { name: 'English' }).click()
+  await expect(alert).toHaveText('The file could not be read. It must contain UTF-8 text.')
+
+  await page.locator('.cm-content').fill('fact Changed;')
+  await expect(alert).toHaveCount(0)
+})
+
+test('accepts a file of exactly the maximum size', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('.cm-content').fill('')
+  await importFile(page, 'limit.dfm', Buffer.alloc(102_400, 'a'))
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.locator('.cm-line').first()).toContainText('aaaa')
+})
+
 test('shows the editor and graph without a notes area', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'DFM-Notation' })).toBeVisible()
@@ -567,6 +662,24 @@ test('shows parse errors returned by the backend and clears the graph', async ({
   await expect(alert).toContainText('Syntaxfehler')
   await expect(alert).toContainText('Zeile 1, Spalte 12')
   await expect(graph.locator('.graph-node')).toHaveCount(0)
+})
+
+test('shows the error position in English after switching the language', async ({ page }) => {
+  await page.route('**/api/dfm/parse', async (route) => {
+    await route.fulfill({
+      status: 400,
+      contentType: 'application/json',
+      body: JSON.stringify({ message: 'Syntax error', line: 3, column: 7 }),
+    })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Ausführen' }).click()
+
+  const alert = page.getByRole('alert')
+  await expect(alert).toContainText('Zeile 3, Spalte 7')
+  await page.getByRole('button', { name: 'English' }).click()
+  await expect(alert).toHaveText(/Syntax error\s*Line 3, column 7/)
+  await expect(alert).not.toContainText('{')
 })
 
 test('rejects a multiple recursive connection returned by an older backend', async ({ page }) => {
