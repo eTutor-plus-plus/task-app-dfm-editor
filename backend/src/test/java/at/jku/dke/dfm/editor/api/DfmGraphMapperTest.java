@@ -54,13 +54,15 @@ class DfmGraphMapperTest {
             // sales model
             fact Sales { Revenue; }; // measure
             dimension Product { product - category; };
-            // Sales - Product;
+            Sales - Product; // connection
+            // dimension Other { other; };
             """);
 
         var graph = new DfmGraphMapper().map(elements);
 
         assertEquals(1, graph.nodes().stream().filter(node -> node.type() == DfmGraphDto.NodeType.FACT).count());
-        assertEquals(1, graph.edges().size());
+        assertEquals(2, graph.edges().size());
+        assertFalse(graph.nodes().stream().anyMatch(node -> node.label().equals("other")));
     }
 
     @Test
