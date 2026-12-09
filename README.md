@@ -16,6 +16,8 @@ Eingerückte Blöcke (z. B. `fact`, `dimension`, `hierarchy`) lassen sich über 
 
 Über das Import-Symbol oberhalb des Editors lässt sich eine lokale Textdatei (`.dfm` oder `.txt`, UTF-8, höchstens 100 KB wie das Request-Limit des Backends) laden. Die Datei wird nur im Browser gelesen und nicht hochgeladen, ersetzt nach Bestätigung den Editorinhalt (mit `Strg+Z` rückgängig zu machen) und wird erst mit **Ausführen** ans Backend gesendet.
 
+Beim Neuladen oder Verlassen der Seite warnt der Browser vor dem Verlust der Eingabe. Bei Bestätigung wird der Editor auf das Beispiel zurückgesetzt. Der Browser bestimmt den Text der Warnung und zeigt sie in der Regel erst nach einer Interaktion mit der Seite an.
+
 Fakt-Dimension-Verbindungen können optional oder mehrfach sein, z. B. `Sales (-) Time;`, `Sales = Time;` oder `Sales (-[soldat]-) Time;`. Mehrere Rollen zur selben Dimension sind möglich (`Invoice -[shipping]- Customer; Invoice -[billing]- Customer;`); unterschiedliche parallele Verbindungen werden getrennt dargestellt. Diese Funktionen benötigen Core ab Version 1.6.0.
 
 Rekursive Hierarchien werden mit `->` geschrieben, mit oder ohne Bezeichnung: `worker -> worker;` bzw. `worker -[supervisor]-> worker;`; die Schleife wird nur bei vorhandener Bezeichnung beschriftet. Auch optionale Verbindungen sind möglich, beispielsweise `worker (->) worker;` oder `worker (-[supervisor]->) worker;`. Eine rekursive Verbindung mit `-` oder `=` (z. B. `worker - worker;`, `worker =[supervisor]= worker;`) ist nicht zulässig; die Fehlermeldung nennt die richtige Schreibweise. Zwischen verschiedenen Levels bleiben mehrfache Verbindungen möglich. Die Pflicht zur Konvergenz und rekursive Verbindungen ohne Bezeichnung benötigen Core ab Version 1.9.0.

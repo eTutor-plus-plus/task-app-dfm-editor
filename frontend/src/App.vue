@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import packageInfo from '../package.json'
 import type { DfmGraph, ParseError } from './types'
 import { translate, type Locale } from './i18n'
@@ -42,6 +42,11 @@ const elementCount = computed(() => {
 })
 
 let requestController: AbortController | undefined
+
+function warnBeforeUnload(event: BeforeUnloadEvent) {
+  event.preventDefault()
+  event.returnValue = true
+}
 
 function resetEditor() {
   requestController?.abort()
@@ -140,8 +145,13 @@ watch(locale, (selectedLocale) => {
   )
 })
 
+onMounted(() => {
+  window.addEventListener('beforeunload', warnBeforeUnload)
+})
+
 onBeforeUnmount(() => {
   requestController?.abort()
+  window.removeEventListener('beforeunload', warnBeforeUnload)
 })
 </script>
 

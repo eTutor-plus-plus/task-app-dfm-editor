@@ -109,6 +109,31 @@ async function expectGraphMatches(graph: Locator, expected: DfmGraph) {
   }
 }
 
+test('warns before reloading and preserves the input when cancelled', async ({ page }) => {
+  await page.goto('/')
+  const editor = page.locator('.cm-content')
+  const source = 'fact Custom { Value; };'
+  await editor.fill(source)
+  const cdp = await page.context().newCDPSession(page)
+
+  const cancelledDialog = page.waitForEvent('dialog')
+  await cdp.send('Page.reload')
+  const firstDialog = await cancelledDialog
+  expect(firstDialog.type()).toBe('beforeunload')
+  await firstDialog.dismiss()
+  await expect(editor).toHaveText(source)
+
+  const acceptedDialog = page.waitForEvent('dialog')
+  const loaded = page.waitForEvent('load')
+  await cdp.send('Page.reload')
+  const secondDialog = await acceptedDialog
+  expect(secondDialog.type()).toBe('beforeunload')
+  await secondDialog.accept()
+  await loaded
+  await expect(editor).toContainText('fact Sales')
+  await expect(editor).not.toContainText(source)
+})
+
 test('places convergence arrows at the target border for straight, parallel, and recursive edges', async ({ page }) => {
   const scenario = scenarios.find((item) => item.name === 'convergence-two-targets')!
   const model = structuredClone(scenario.graph)
