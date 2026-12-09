@@ -542,6 +542,18 @@ h2 {
   font-size: 13px;
 }
 
+.error-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.error-list span {
+  margin-left: 0.4em;
+}
+
 @media (max-width: 900px) {
   .app-shell {
     padding: 20px 16px 16px;

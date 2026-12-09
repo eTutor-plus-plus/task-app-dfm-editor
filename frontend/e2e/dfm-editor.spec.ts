@@ -686,7 +686,7 @@ test('shows parse errors returned by the backend and clears the graph', async ({
       ? {
         status: 400,
         contentType: 'application/json',
-        body: JSON.stringify({ message: 'Syntaxfehler', line: 1, column: 12 }),
+        body: JSON.stringify({ errors: [{ message: 'Syntaxfehler', line: 1, column: 12 }] }),
       }
       : {
         status: 200,
@@ -714,7 +714,7 @@ test('shows the error position in English after switching the language', async (
     await route.fulfill({
       status: 400,
       contentType: 'application/json',
-      body: JSON.stringify({ message: 'Syntax error', line: 3, column: 7 }),
+      body: JSON.stringify({ errors: [{ message: 'Syntax error', line: 3, column: 7 }] }),
     })
   })
   await page.goto('/')
@@ -725,6 +725,109 @@ test('shows the error position in English after switching the language', async (
   await page.getByRole('button', { name: 'English' }).click()
   await expect(alert).toHaveText(/Syntax error\s*Line 3, column 7/)
   await expect(alert).not.toContainText('{')
+})
+
+test('lists all parse errors returned by the backend', async ({ page }) => {
+  await page.route('**/api/dfm/parse', async (route) => {
+    await route.fulfill({
+      status: 400,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        errors: [
+          { message: 'First error', line: 1, column: 12 },
+          { message: 'Second error', line: 2, column: 5 },
+          { message: 'Error without position' },
+        ],
+      }),
+    })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Ausführen' }).click()
+
+  const alert = page.getByRole('alert')
+  const items = alert.getByRole('listitem')
+  await expect(items).toHaveCount(3)
+  await expect(items.nth(0)).toHaveText(/First error\s*Zeile 1, Spalte 12/)
+  await expect(items.nth(1)).toHaveText(/Second error\s*Zeile 2, Spalte 5/)
+  await expect(items.nth(2)).toHaveText('Error without position')
+  await expect(page.locator('.status-indicator')).toHaveText('DFM enthält 3 Fehler')
+
+  await page.getByRole('button', { name: 'English' }).click()
+  await expect(items.nth(1)).toHaveText(/Second error\s*Line 2, column 5/)
+  await expect(page.locator('.status-indicator')).toHaveText('DFM contains 3 errors')
+})
+
+test('marks the errors in the editor and removes the markers when the text changes', async ({ page }) => {
+  await page.route('**/api/dfm/parse', async (route) => {
+    await route.fulfill({
+      status: 400,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        errors: [
+          { message: 'First error', line: 1, column: 12 },
+          { message: 'Second error', line: 1, column: 20 },
+          { message: 'Error without position' },
+        ],
+      }),
+    })
+  })
+  await page.goto('/')
+  await page.locator('.cm-content').fill('fact F { a b; c; d e; };')
+  await page.getByRole('button', { name: 'Ausführen' }).click()
+
+  const marks = page.locator('.cm-lintRange-error')
+  await expect(marks).toHaveText(['b', 'e'])
+  await expect(page.locator('.cm-lint-marker-error')).toHaveCount(1)
+  await marks.first().hover()
+  await expect(page.locator('.cm-tooltip-lint')).toContainText('First error')
+
+  await page.locator('.cm-content').fill('fact F { };')
+  await expect(marks).toHaveCount(0)
+  await expect(page.locator('.cm-lint-marker-error')).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('marks a word, a single character or the last token before the end', async ({ page }) => {
+  await page.route('**/api/dfm/parse', async (route) => {
+    await route.fulfill({
+      status: 400,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        errors: [
+          { message: 'Word', line: 2, column: 5 },
+          { message: 'Character', line: 3, column: 5 },
+          { message: 'Word in a later line', line: 7, column: 5 },
+          { message: 'End of the input', line: 11, column: 1 },
+        ],
+      }),
+    })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Ausführen' }).click()
+
+  await expect(page.locator('.cm-lintRange-error')).toHaveText(['Revenue', '{', 'Day', ';'])
+  await expect(page.locator('.cm-lint-marker-error')).toHaveCount(4)
+})
+
+test('does not mark errors that were reported for an earlier text', async ({ page }) => {
+  let release: () => void = () => undefined
+  const released = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/dfm/parse', async (route) => {
+    await released
+    await route.fulfill({
+      status: 400,
+      contentType: 'application/json',
+      body: JSON.stringify({ errors: [{ message: 'Outdated error', line: 1, column: 12 }] }),
+    })
+  })
+  await page.goto('/')
+  await page.locator('.cm-content').fill('fact F { a b; };')
+  await page.getByRole('button', { name: 'Ausführen' }).click()
+  await page.locator('.cm-content').fill('fact F { };')
+  release()
+
+  await expect(page.getByRole('alert')).toContainText('Outdated error')
+  await expect(page.locator('.cm-lintRange-error')).toHaveCount(0)
 })
 
 test('rejects a multiple recursive connection returned by an older backend', async ({ page }) => {
@@ -770,6 +873,17 @@ test.describe('with the real backend', () => {
       expect(await response.json()).toEqual(scenario.graph)
     })
   }
+
+  test('returns every error of an invalid model', async ({ request }) => {
+    const response = await request.post(`${backendUrl}/api/dfm/parse`, {
+      headers: { 'Content-Type': 'text/plain' },
+      data: 'fact F { a b; c; d e; };',
+    })
+    expect(response.status()).toBe(400)
+    const { errors } = await response.json()
+    expect(errors.map((error: { line: number, column: number }) => [error.line, error.column]))
+      .toEqual([[1, 12], [1, 20]])
+  })
 
   test('renders the Purchase model end to end through the dev proxy', async ({ page }) => {
     const purchase = scenarios.find((scenario) => scenario.name === 'purchase')!

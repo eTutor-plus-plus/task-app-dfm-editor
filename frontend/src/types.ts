@@ -27,3 +27,7 @@ export interface ParseError {
   line?: number | null
   column?: number | null
 }
+
+export interface ParseErrorResponse {
+  errors: ParseError[]
+}

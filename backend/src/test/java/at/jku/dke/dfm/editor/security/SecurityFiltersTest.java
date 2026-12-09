@@ -36,8 +36,9 @@ class SecurityFiltersTest {
         mockMvc.perform(post("/api/dfm/parse").contentType(MediaType.TEXT_PLAIN)
                 .content("dimension D {\n  a =[role]= a;\n};"))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.line").value(2))
-            .andExpect(jsonPath("$.column").value(14));
+            .andExpect(jsonPath("$.errors.length()").value(1))
+            .andExpect(jsonPath("$.errors[0].line").value(2))
+            .andExpect(jsonPath("$.errors[0].column").value(14));
     }
 
     @Test
@@ -45,8 +46,33 @@ class SecurityFiltersTest {
         mockMvc.perform(post("/api/dfm/parse").contentType(MediaType.TEXT_PLAIN)
                 .content("dimension D {\n  a - a;\n};"))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("write 'a -> a'")))
-            .andExpect(jsonPath("$.line").value(2))
-            .andExpect(jsonPath("$.column").value(7));
+            .andExpect(jsonPath("$.errors[0].message")
+                .value(org.hamcrest.Matchers.containsString("write 'a -> a'")))
+            .andExpect(jsonPath("$.errors[0].line").value(2))
+            .andExpect(jsonPath("$.errors[0].column").value(7));
+    }
+
+    @Test
+    void returnsAllErrorsWithPositionsAndWithoutPositionInTheMessage() throws Exception {
+        mockMvc.perform(post("/api/dfm/parse").contentType(MediaType.TEXT_PLAIN)
+                .content("fact F { a b; c; d e; };\ndimension D { x y; };"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors.length()").value(3))
+            .andExpect(jsonPath("$.errors[0].line").value(1))
+            .andExpect(jsonPath("$.errors[0].column").value(12))
+            .andExpect(jsonPath("$.errors[1].column").value(20))
+            .andExpect(jsonPath("$.errors[2].line").value(2))
+            .andExpect(jsonPath("$.errors[2].column").value(17))
+            .andExpect(jsonPath("$.errors[0].message")
+                .value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("(line"))));
+    }
+
+    @Test
+    void returnsASingleErrorWithoutPositionForEmptyInput() throws Exception {
+        mockMvc.perform(post("/api/dfm/parse").contentType(MediaType.TEXT_PLAIN).content("  "))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.errors.length()").value(1))
+            .andExpect(jsonPath("$.errors[0].line").doesNotExist())
+            .andExpect(jsonPath("$.errors[0].column").doesNotExist());
     }
 }

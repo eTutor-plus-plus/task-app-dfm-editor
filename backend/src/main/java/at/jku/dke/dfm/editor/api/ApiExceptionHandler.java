@@ -11,35 +11,45 @@ import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import java.util.List;
+
 @RestControllerAdvice
 public class ApiExceptionHandler {
     private static final Logger LOGGER = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     @ExceptionHandler(DfmParseException.class)
-    public ResponseEntity<ParseError> handleParseException(DfmParseException exception) {
-        Integer line = exception.getLine() > 0 ? exception.getLine() : null;
-        Integer column = exception.getColumn() > 0 ? exception.getColumn() : null;
-        return ResponseEntity.badRequest()
-            .body(new ParseError(exception.getMessage(), line, column));
+    public ResponseEntity<ParseErrors> handleParseException(DfmParseException exception) {
+        return ResponseEntity.badRequest().body(new ParseErrors(exception.getErrors().stream()
+            .map(error -> new ParseError(
+                error.message(),
+                error.line() > 0 ? error.line() : null,
+                error.column() > 0 ? error.column() : null))
+            .toList()));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ParseError> handleUnreadable(HttpMessageNotReadableException exception) {
+    public ResponseEntity<ParseErrors> handleUnreadable(HttpMessageNotReadableException exception) {
         boolean tooLarge = exception.getCause() instanceof RequestSizeLimitFilter.RequestTooLargeException;
         return ResponseEntity.status(tooLarge ? HttpStatus.PAYLOAD_TOO_LARGE : HttpStatus.BAD_REQUEST)
-            .body(new ParseError(tooLarge ? "Request body too large." : "Request body could not be read.", null, null));
+            .body(ParseErrors.of(tooLarge ? "Request body too large." : "Request body could not be read."));
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ParseError> handleUnexpected(Exception exception) throws Exception {
+    public ResponseEntity<ParseErrors> handleUnexpected(Exception exception) throws Exception {
         if (exception instanceof ErrorResponse) {
             throw exception;
         }
         LOGGER.error("Unexpected error while handling request", exception);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-            .body(new ParseError("Internal server error.", null, null));
+            .body(ParseErrors.of("Internal server error."));
     }
 
     public record ParseError(String message, Integer line, Integer column) {
+    }
+
+    public record ParseErrors(List<ParseError> errors) {
+        static ParseErrors of(String message) {
+            return new ParseErrors(List.of(new ParseError(message, null, null)));
+        }
     }
 }

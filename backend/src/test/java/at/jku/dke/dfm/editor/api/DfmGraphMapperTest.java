@@ -220,7 +220,7 @@ class DfmGraphMapperTest {
             () -> new DfmParser().parse("fact Sales { profit; };\nfact Purchase { quantity; };"));
 
         assertTrue(exception.getMessage().contains("only have one fact"), exception.getMessage());
-        assertEquals(2, exception.getLine());
+        assertEquals(2, exception.getErrors().get(0).line());
     }
 
     @Test

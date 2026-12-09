@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import packageInfo from '../package.json'
-import type { DfmGraph, ParseError } from './types'
+import type { DfmGraph, ParseError, ParseErrorResponse } from './types'
 import { translate, type Locale } from './i18n'
 
 const DfmGraphView = defineAsyncComponent(() => import('./components/DfmGraphView.vue'))
@@ -24,11 +24,17 @@ const source = ref(example)
 const locale = ref<Locale>('de')
 const graph = ref<DfmGraph | null>(null)
 const lastRenderedSource = ref<string | null>(null)
-const parseError = ref<ParseError | null>(null)
+const parseErrors = ref<ParseError[]>([])
+// the source the errors were reported for; the markers in the editor fit only this text
+const parseErrorSource = ref('')
+const markedErrors = computed(() => (parseErrorSource.value === source.value ? parseErrors.value : []))
 const isLoading = ref(false)
 const status = computed(() => {
   if (isLoading.value) return translate(locale.value, 'analyzing')
-  if (parseError.value) return translate(locale.value, 'parseErrorStatus')
+  if (parseErrors.value.length === 1) return translate(locale.value, 'parseErrorStatusOne')
+  if (parseErrors.value.length > 1) {
+    return translate(locale.value, 'parseErrorStatusMany', { count: parseErrors.value.length })
+  }
   if (graph.value && lastRenderedSource.value !== source.value) {
     return translate(locale.value, 'changesNotRun')
   }
@@ -54,7 +60,7 @@ function resetEditor() {
   source.value = ''
   graph.value = null
   lastRenderedSource.value = ''
-  parseError.value = null
+  parseErrors.value = []
   isLoading.value = false
 }
 
@@ -65,6 +71,15 @@ function isParseError(value: unknown): value is ParseError {
     && typeof value.message === 'string'
     && (!('line' in value) || value.line === null || typeof value.line === 'number')
     && (!('column' in value) || value.column === null || typeof value.column === 'number')
+}
+
+function isParseErrorResponse(value: unknown): value is ParseErrorResponse {
+  return typeof value === 'object'
+    && value !== null
+    && 'errors' in value
+    && Array.isArray(value.errors)
+    && value.errors.length > 0
+    && value.errors.every(isParseError)
 }
 
 function isDfmGraph(value: unknown): value is DfmGraph {
@@ -98,7 +113,7 @@ async function visualize() {
   requestController = controller
   const sourceToVisualize = source.value
   isLoading.value = true
-  parseError.value = null
+  parseErrors.value = []
 
   try {
     const response = await fetch('/api/dfm/parse', {
@@ -110,15 +125,16 @@ async function visualize() {
     const body: unknown = await response.json()
 
     if (!response.ok) {
-      parseError.value = isParseError(body)
-        ? body
-        : { message: translate(locale.value, 'requestFailed', { status: response.status }) }
+      parseErrors.value = isParseErrorResponse(body)
+        ? body.errors
+        : [{ message: translate(locale.value, 'requestFailed', { status: response.status }) }]
+      parseErrorSource.value = sourceToVisualize
       graph.value = null
       return
     }
 
     if (!isDfmGraph(body)) {
-      parseError.value = { message: translate(locale.value, 'invalidGraph') }
+      parseErrors.value = [{ message: translate(locale.value, 'invalidGraph') }]
       graph.value = null
       return
     }
@@ -126,7 +142,7 @@ async function visualize() {
     lastRenderedSource.value = sourceToVisualize
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') return
-    parseError.value = { message: translate(locale.value, 'visualizationFailed') }
+    parseErrors.value = [{ message: translate(locale.value, 'visualizationFailed') }]
     graph.value = null
   } finally {
     if (!controller.signal.aborted) isLoading.value = false
@@ -134,7 +150,7 @@ async function visualize() {
 }
 
 watch(source, () => {
-  parseError.value = null
+  parseErrors.value = []
 })
 
 watch(locale, (selectedLocale) => {
@@ -194,11 +210,11 @@ onBeforeUnmount(() => {
             <p class="eyebrow">{{ translate(locale, 'input') }}</p>
             <h2 id="editor-title">{{ translate(locale, 'notation') }}</h2>
           </div>
-          <span class="status-indicator" :class="{ 'has-error': parseError }">
+          <span class="status-indicator" :class="{ 'has-error': parseErrors.length }">
             {{ status }}
           </span>
         </div>
-        <DfmSourceEditor v-model="source" :locale="locale" />
+        <DfmSourceEditor v-model="source" :locale="locale" :errors="markedErrors" />
         <div class="editor-actions">
           <button class="run-button" type="button" :disabled="isLoading" @click="visualize">
             {{ translate(locale, 'execute') }}
@@ -217,11 +233,15 @@ onBeforeUnmount(() => {
           </div>
           <span v-if="elementCount" class="graph-count">{{ elementCount }}</span>
         </div>
-        <div v-if="parseError" class="error-message" role="alert">
-          <strong>{{ parseError.message }}</strong>
-          <span v-if="parseError.line">
-            {{ translate(locale, 'lineColumn', { line: parseError.line, column: parseError.column ?? '?' }) }}
-          </span>
+        <div v-if="parseErrors.length" class="error-message" role="alert">
+          <ul class="error-list">
+            <li v-for="(error, index) in parseErrors" :key="index">
+              <strong>{{ error.message }}</strong>
+              <span v-if="error.line">
+                {{ translate(locale, 'lineColumn', { line: error.line, column: error.column ?? '?' }) }}
+              </span>
+            </li>
+          </ul>
         </div>
         <DfmGraphView :graph="graph" :locale="locale" />
       </section>

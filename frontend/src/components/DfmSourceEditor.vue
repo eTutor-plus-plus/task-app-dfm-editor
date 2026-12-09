@@ -3,13 +3,17 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { basicSetup, EditorView } from 'codemirror'
 import { indentWithTab } from '@codemirror/commands'
 import { foldService, StreamLanguage } from '@codemirror/language'
+import { lintGutter, setDiagnostics } from '@codemirror/lint'
 import { countColumn, EditorState } from '@codemirror/state'
 import { keymap } from '@codemirror/view'
+import { toDiagnostics } from '../diagnostics'
 import { translate, type Locale, type TranslationKey } from '../i18n'
+import type { ParseError } from '../types'
 import CopyButton from './CopyButton.vue'
 import ImportButton from './ImportButton.vue'
 
-const props = defineProps<{ modelValue: string; locale: Locale }>()
+// errors: the errors of the current content that are marked in the editor
+const props = defineProps<{ modelValue: string; locale: Locale; errors?: readonly ParseError[] }>()
 const emit = defineEmits<{
   'update:modelValue': [value: string]
 }>()
@@ -180,6 +184,16 @@ watch(() => props.modelValue, (value) => {
   })
 })
 
+function markErrors() {
+  if (!editor) return
+  editor.dispatch(setDiagnostics(editor.state, toDiagnostics(editor.state.doc, props.errors ?? [])))
+}
+
+watch(() => props.errors, (errors, previous) => {
+  if (!errors?.length && !previous?.length) return
+  markErrors()
+})
+
 // A transaction keeps the replaced content reachable through the editor's undo history.
 function importSource(text: string) {
   if (!editor) return
@@ -203,6 +217,7 @@ onMounted(() => {
         keymap.of([indentWithTab]),
         dfmLanguage,
         indentationFolding,
+        lintGutter(),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) emit('update:modelValue', update.state.doc.toString())
         }),
@@ -237,6 +252,7 @@ onMounted(() => {
       ],
     }),
   })
+  if (props.errors?.length) markErrors()
 })
 
 onBeforeUnmount(() => editor?.destroy())

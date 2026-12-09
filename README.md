@@ -28,6 +28,8 @@ Geteilte Hierarchien und Cross-Dimensional Attributes werden einmal mit `hierarc
 
 Der äußere Bogen eines Cross-Dimensional Attributes berührt alle eingehenden Kanten, die bis zum inneren Kreis weiterlaufen. Falls ein Halbkreis dafür nicht ausreicht, wird der Bogen verlängert.
 
+Enthält das Modell mehrere Fehler, werden sie alle gemeldet (höchstens 50) und im Editor als Liste mit Zeile und Spalte angezeigt; der Core ab Version 1.12.0 liefert sie gesammelt. Zusätzlich markiert der Editor jeden Fehler an seiner Position: eine rot gewellte Unterstreichung unter dem betroffenen Wort bzw. Zeichen, ein roter Punkt neben der Zeilennummer und die Meldung als Tooltip beim Überfahren. Die Markierungen erscheinen nach „Ausführen“ und verschwinden bei der nächsten Änderung des Textes, weil sich die Positionen dann verschieben. Fehler ohne Position stehen nur in der Liste. Syntaxfehler werden je Feld, Kette oder Deklaration gemeldet; Prüfungen des Modells (z. B. nicht verbundene Dimensionen oder nicht deklarierte Hierarchien) folgen erst, wenn keine Syntaxfehler mehr vorliegen. Die Antwort der API bei Fehlern lautet `{"errors": [{"message": "…", "line": 1, "column": 12}]}`; `line` und `column` fehlen, wenn keine Position bekannt ist.
+
 ## Voraussetzungen
 
 - Java 21
@@ -43,7 +45,7 @@ Solange `task-app-dfm-core` noch nicht in GitHub Packages veröffentlicht ist, m
 .\mvnw.cmd clean install
 ```
 
-Der aktuelle Entwicklungsstand verwendet `task-app-dfm-core:1.10.0`. Diese Version muss lokal installiert oder im Maven-Repository verfügbar sein; das lokale Installieren allein stellt sie dem isolierten Docker-Build nicht zur Verfügung.
+Der aktuelle Entwicklungsstand verwendet `task-app-dfm-core:1.12.0`. Diese Version muss lokal installiert oder im Maven-Repository verfügbar sein; das lokale Installieren allein stellt sie dem isolierten Docker-Build nicht zur Verfügung.
 
 Danach das Backend starten:
 
