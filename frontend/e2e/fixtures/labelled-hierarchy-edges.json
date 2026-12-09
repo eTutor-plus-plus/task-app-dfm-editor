@@ -82,6 +82,13 @@
       "label": "suppliedBy"
     },
     {
+      "source": "dimension-0-level-supplier",
+      "target": "dimension-0-level-department",
+      "connectionType": "CONVERGENCE",
+      "optional": false,
+      "label": "servedBy"
+    },
+    {
       "source": "dimension-0-level-category",
       "target": "dimension-0-level-brand",
       "connectionType": "SIMPLE",

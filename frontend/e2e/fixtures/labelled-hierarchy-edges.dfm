@@ -4,7 +4,7 @@ fact Orders {
 
 dimension Product {
   product -[belongsTo]- category -[partOf]-> department;
-  product =[suppliedBy]= supplier;
+  product =[suppliedBy]= supplier -[servedBy]-> department;
   category (-[optionalLink]-) brand;
   brand (=[ownedBy]=) company;
 };

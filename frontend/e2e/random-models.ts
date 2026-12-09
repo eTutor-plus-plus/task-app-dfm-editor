@@ -19,7 +19,7 @@ function mulberry32(seed: number) {
 
 // Builds a graph in the shape the backend returns: one fact with measures and descriptives, dimensions as trees
 // of levels with descriptive leaves, optional parts, labelled edges, recursive hierarchies (self-loops with a role)
-// and levels shared by several parents.
+// and convergences (levels reached from two parents).
 export function randomGraph(seed: number): DfmGraph {
   const random = mulberry32(seed)
   const int = (minimum: number, maximum: number) => minimum + Math.floor(random() * (maximum - minimum + 1))
@@ -102,6 +102,14 @@ export function randomGraph(seed: number): DfmGraph {
       if (sources.length > 0) {
         addEdge(pick(sources), target, pick(['SIMPLE', 'CONVERGENCE']), false, chance(0.2) ? pick(edgeLabels) : null)
       }
+    }
+
+    // the parser accepts a convergence only for a level that is reached from exactly two levels
+    const incoming = edges.filter((edge) => edge.target.startsWith(prefix) && edge.source.startsWith(prefix))
+    for (const edge of incoming) {
+      const parents = new Set(incoming.filter((other) => other.target === edge.target).map((other) => other.source))
+      edge.connectionType = parents.size === 2 ? 'CONVERGENCE'
+        : edge.connectionType === 'CONVERGENCE' ? 'SIMPLE' : edge.connectionType
     }
 
     // a recursive hierarchy (a level that refers to itself with a role)

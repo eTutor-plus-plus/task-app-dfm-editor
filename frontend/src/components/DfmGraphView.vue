@@ -173,9 +173,14 @@ function selfLoopShape(node: SimNode, links: SimLink[], label?: string | null, o
   }
   const markerStart = point(0, tip - 5)
   const markerEnd = point(0, tip + 5)
-  const labelHalfHeight = label ? 7 : 0
-  const xs = [start.x, end.x, first.x, second.x, labelCenter.x - halfWidth, labelCenter.x + halfWidth]
-  const ys = [start.y, end.y, first.y, second.y, labelCenter.y - labelHalfHeight, labelCenter.y + labelHalfHeight]
+  const labelHalfHeight = 7
+  const xs = [start.x, end.x, first.x, second.x]
+  const ys = [start.y, end.y, first.y, second.y]
+  // a loop without a role has no label that needs room
+  if (label) {
+    xs.push(labelCenter.x - halfWidth, labelCenter.x + halfWidth)
+    ys.push(labelCenter.y - labelHalfHeight, labelCenter.y + labelHalfHeight)
+  }
 
   return {
     path,

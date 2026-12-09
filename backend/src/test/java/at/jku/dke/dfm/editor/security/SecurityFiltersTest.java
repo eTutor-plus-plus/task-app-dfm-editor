@@ -39,4 +39,14 @@ class SecurityFiltersTest {
             .andExpect(jsonPath("$.line").value(2))
             .andExpect(jsonPath("$.column").value(14));
     }
+
+    @Test
+    void explainsHowToWriteARecursiveConnection() throws Exception {
+        mockMvc.perform(post("/api/dfm/parse").contentType(MediaType.TEXT_PLAIN)
+                .content("dimension D {\n  a - a;\n};"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("write 'a -> a'")))
+            .andExpect(jsonPath("$.line").value(2))
+            .andExpect(jsonPath("$.column").value(7));
+    }
 }

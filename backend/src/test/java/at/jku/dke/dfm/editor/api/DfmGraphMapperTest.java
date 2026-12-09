@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -14,14 +15,14 @@ class DfmGraphMapperTest {
     void mapsFactDimensionsAndHierarchyConnectionsToGraph() {
         var elements = new DfmParser().parse("""
             fact Sales { Revenue; {descriptive} Salesperson; };
-            dimension Time { Day = Month -> Year; };
+            dimension Time { Day = Month -> Year; Day - Week -> Year; };
             Sales - Time;
             """);
 
         var graph = new DfmGraphMapper().map(elements);
 
-        assertEquals(5, graph.nodes().size());
-        assertEquals(4, graph.edges().size());
+        assertEquals(6, graph.nodes().size());
+        assertEquals(6, graph.edges().size());
         assertFalse(graph.nodes().stream().anyMatch(node -> node.type() == DfmGraphDto.NodeType.DIMENSION));
         assertTrue(hasEdge(graph, "Sales", "Day"));
         assertTrue(graph.edges().stream().anyMatch(edge -> edge.connectionType().equals("MULTIPLE")));
@@ -165,6 +166,22 @@ class DfmGraphMapperTest {
         assertEquals(2, graph.edges().size());
         var loop = graph.edges().stream().filter(edge -> "supervisor".equals(edge.label())).findFirst().orElseThrow();
         assertEquals(loop.source(), loop.target());
+        assertEquals("CONVERGENCE", loop.connectionType());
+    }
+
+    @Test
+    void mapsRecursiveHierarchyWithoutRoleToUnlabeledSelfLoop() {
+        var elements = new DfmParser().parse("""
+            fact Sales { profit; };
+            dimension SalesRepresentative { salesRepresentative -> salesRepresentative; };
+            Sales - SalesRepresentative;
+            """);
+
+        var graph = new DfmGraphMapper().map(elements);
+
+        assertEquals(2, graph.edges().size());
+        var loop = graph.edges().stream().filter(edge -> edge.source().equals(edge.target())).findFirst().orElseThrow();
+        assertNull(loop.label());
         assertEquals("CONVERGENCE", loop.connectionType());
     }
 

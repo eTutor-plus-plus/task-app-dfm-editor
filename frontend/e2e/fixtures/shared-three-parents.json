@@ -31,13 +31,6 @@
       "details": []
     },
     {
-      "id": "dimension-0-level-year",
-      "label": "year",
-      "type": "LEVEL",
-      "optional": false,
-      "details": []
-    },
-    {
       "id": "dimension-0-level-quarter",
       "label": "quarter",
       "type": "LEVEL",
@@ -48,6 +41,13 @@
       "id": "dimension-0-level-calendarWeek",
       "label": "calendarWeek",
       "type": "LEVEL",
+      "optional": false,
+      "details": []
+    },
+    {
+      "id": "hierarchy-year-level-year",
+      "label": "year",
+      "type": "SHARED",
       "optional": false,
       "details": []
     }
@@ -76,8 +76,8 @@
     },
     {
       "source": "dimension-0-level-month",
-      "target": "dimension-0-level-year",
-      "connectionType": "CONVERGENCE",
+      "target": "hierarchy-year-level-year",
+      "connectionType": "SIMPLE",
       "optional": false,
       "label": null
     },
@@ -90,8 +90,8 @@
     },
     {
       "source": "dimension-0-level-quarter",
-      "target": "dimension-0-level-year",
-      "connectionType": "CONVERGENCE",
+      "target": "hierarchy-year-level-year",
+      "connectionType": "SIMPLE",
       "optional": false,
       "label": null
     },
@@ -104,8 +104,8 @@
     },
     {
       "source": "dimension-0-level-calendarWeek",
-      "target": "dimension-0-level-year",
-      "connectionType": "CONVERGENCE",
+      "target": "hierarchy-year-level-year",
+      "connectionType": "SIMPLE",
       "optional": false,
       "label": null
     }

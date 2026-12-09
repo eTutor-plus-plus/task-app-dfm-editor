@@ -157,6 +157,17 @@ test('places convergence arrows at the target border for straight, parallel, and
   await expect(graph.locator('#convergence-arrow')).toHaveAttribute('refX', '10')
 })
 
+test('draws a recursive hierarchy without a role as a loop without a label', async ({ page }) => {
+  const scenario = scenarios.find((item) => item.name === 'recursive-hierarchy-mixed-roles')!
+  await mockParseApi(page, scenario.graph)
+  const graph = await renderModel(page, scenario.dfm)
+  await expectGraphMatches(graph, scenario.graph)
+
+  await expect(graph.locator('.loop-edge')).toHaveCount(2)
+  await expect(graph.locator('.loop-edge[marker-end="url(#convergence-arrow)"]')).toHaveCount(2)
+  await expect(graph.locator('text.edge-label')).toHaveText(['supervisor'])
+})
+
 test('places a recursive shared hierarchy arrow at the outer ring', async ({ page }) => {
   const scenario = scenarios.find((item) => item.name === 'recursive-shared-hierarchy')!
   await mockParseApi(page, scenario.graph)

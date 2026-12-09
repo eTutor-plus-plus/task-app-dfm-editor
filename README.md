@@ -18,7 +18,9 @@ Eingerückte Blöcke (z. B. `fact`, `dimension`, `hierarchy`) lassen sich über 
 
 Fakt-Dimension-Verbindungen können optional oder mehrfach sein, z. B. `Sales (-) Time;`, `Sales = Time;` oder `Sales (-[soldat]-) Time;`. Mehrere Rollen zur selben Dimension sind möglich (`Invoice -[shipping]- Customer; Invoice -[billing]- Customer;`); unterschiedliche parallele Verbindungen werden getrennt dargestellt. Diese Funktionen benötigen Core ab Version 1.6.0.
 
-Rekursive Hierarchien unterstützen optionale Verbindungen, beispielsweise `worker (-[supervisor]-) worker;`. Mehrfache rekursive Verbindungen (`=`) sind nicht zulässig; zwischen verschiedenen Levels bleiben mehrfache Verbindungen möglich.
+Rekursive Hierarchien werden mit `->` geschrieben, mit oder ohne Bezeichnung: `worker -> worker;` bzw. `worker -[supervisor]-> worker;`; die Schleife wird nur bei vorhandener Bezeichnung beschriftet. Auch optionale Verbindungen sind möglich, beispielsweise `worker (->) worker;` oder `worker (-[supervisor]->) worker;`. Eine rekursive Verbindung mit `-` oder `=` (z. B. `worker - worker;`, `worker =[supervisor]= worker;`) ist nicht zulässig; die Fehlermeldung nennt die richtige Schreibweise. Zwischen verschiedenen Levels bleiben mehrfache Verbindungen möglich. Die Pflicht zur Konvergenz und rekursive Verbindungen ohne Bezeichnung benötigen Core ab Version 1.9.0.
+
+Der Core prüft außerdem die Eindeutigkeit von Namen: Die Felder eines Fakts (Measures und Descriptives) dürfen nicht doppelt vorkommen, und Level-Namen sind innerhalb einer Dimension samt der von ihr referenzierten Hierarchien eindeutig. Ein Level wird von genau einem anderen Level erreicht; parallele Verbindungen zwischen denselben zwei Levels (`a -[x]- b; a -[y]- b;`) zählen dabei einmal. Eine Konvergenz (`->`) verbindet genau zwei Levels mit demselben Ziel, und alle Verbindungen dorthin müssen `->` sein, z. B. `day - month -> year; day - week -> year;`. Führen mehr als zwei Levels zu einem Level, wird es als `hierarchy` deklariert und mit `{shared}` referenziert. Rekursive Verbindungen, Fakt-Dimension-Verbindungen und Verbindungen zu `{shared}`/`{cross}` werden nicht mitgezählt. Verstöße meldet der Parser mit Zeile und Spalte. Diese Regeln benötigen Core ab Version 1.10.0.
 
 Geteilte Hierarchien und Cross-Dimensional Attributes werden einmal mit `hierarchy Name { Kette; ... };` deklariert und mit `{shared} Name` bzw. `{cross} Name` am Ende einer Kette referenziert, z. B. `customer -[customerCity]- {shared} city;` oder `country - {cross} VAT;` (Core-Parser ab Version 1.5.0). Die Deklaration ist verpflichtend. Eine referenzierte Hierarchie muss mindestens zwei eingehende Kanten haben (Core ab Version 1.6.0): Mehrere Referenzen oder mehrere Rollen einer Faktverbindung wie `Invoice -[shipping]- Customer; Invoice -[billing]- Customer;` genügen, eine einzelne Verbindung wird als Fehler gemeldet. Der Einstiegsknoten der Hierarchie wird als Doppelkreis (`{shared}`) bzw. als Kreis mit Bogen (`{cross}`) dargestellt; Syntax-Highlighting und Formatierung kennen die Marker. Eine geteilte Hierarchie kann auch eine explizit angegebene rekursive Verbindung enthalten.
 
@@ -39,7 +41,7 @@ Solange `task-app-dfm-core` noch nicht in GitHub Packages veröffentlicht ist, m
 .\mvnw.cmd clean install
 ```
 
-Der aktuelle Entwicklungsstand verwendet `task-app-dfm-core:1.8.0`. Diese Version muss lokal installiert oder im Maven-Repository verfügbar sein; das lokale Installieren allein stellt sie dem isolierten Docker-Build nicht zur Verfügung.
+Der aktuelle Entwicklungsstand verwendet `task-app-dfm-core:1.10.0`. Diese Version muss lokal installiert oder im Maven-Repository verfügbar sein; das lokale Installieren allein stellt sie dem isolierten Docker-Build nicht zur Verfügung.
 
 Danach das Backend starten:
 
