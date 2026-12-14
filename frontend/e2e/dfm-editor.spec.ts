@@ -727,6 +727,52 @@ test('shows the error position in English after switching the language', async (
   await expect(alert).not.toContainText('{')
 })
 
+test('requests the errors in the selected language and updates them when the language changes', async ({ page }) => {
+  const languages: (string | undefined)[] = []
+  await page.route('**/api/dfm/parse', async (route) => {
+    const language = route.request().headers()['accept-language']
+    languages.push(language)
+    await route.fulfill({
+      status: 400,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        errors: [{
+          message: language === 'en' ? 'Expected a semicolon.' : 'Ein Semikolon wurde erwartet.',
+          line: 3,
+          column: 7,
+        }],
+      }),
+    })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Ausführen' }).click()
+
+  const alert = page.getByRole('alert')
+  await expect(alert).toContainText('Ein Semikolon wurde erwartet.')
+  expect(languages).toEqual(['de'])
+
+  await page.getByRole('button', { name: 'English' }).click()
+  await expect(alert).toContainText('Expected a semicolon.')
+  await expect(alert).toContainText('Line 3, column 7')
+  expect(languages).toEqual(['de', 'en'])
+
+  await page.getByRole('button', { name: 'Deutsch' }).click()
+  await expect(alert).toContainText('Ein Semikolon wurde erwartet.')
+  expect(languages).toEqual(['de', 'en', 'de'])
+})
+
+test('does not request the model again when the language changes without errors', async ({ page }) => {
+  const purchase = scenarios.find((scenario) => scenario.name === 'purchase')!
+  const requests = await mockParseApi(page, purchase.graph)
+  const graph = await renderModel(page, purchase.dfm)
+  await expect(graph.locator('.graph-node')).toHaveCount(purchase.graph.nodes.length)
+
+  await page.getByRole('button', { name: 'English' }).click()
+  await expect(page.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true')
+
+  expect(requests).toHaveLength(1)
+})
+
 test('lists all parse errors returned by the backend', async ({ page }) => {
   await page.route('**/api/dfm/parse', async (route) => {
     await route.fulfill({
@@ -929,6 +975,18 @@ test.describe('with the real backend', () => {
     const { errors } = await response.json()
     expect(errors.map((error: { line: number, column: number }) => [error.line, error.column]))
       .toEqual([[1, 12], [1, 20]])
+  })
+
+  test('returns the errors in the requested language', async ({ request }) => {
+    const send = (language?: string) => request.post(`${backendUrl}/api/dfm/parse`, {
+      headers: { 'Content-Type': 'text/plain', ...(language ? { 'Accept-Language': language } : {}) },
+      data: 'fact F { a b; };',
+    })
+    const message = async (language?: string) => (await (await send(language)).json()).errors[0].message
+
+    expect(await message()).toBe("Expected ';' after fact field. At token b.")
+    expect(await message('en')).toBe("Expected ';' after fact field. At token b.")
+    expect(await message('de')).toBe("Nach dem Faktfeld wurde ';' erwartet. Beim Token b.")
   })
 
   test('renders the Purchase model end to end through the dev proxy', async ({ page }) => {

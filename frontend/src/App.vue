@@ -118,7 +118,7 @@ async function visualize() {
   try {
     const response = await fetch('/api/dfm/parse', {
       method: 'POST',
-      headers: { 'Content-Type': 'text/plain' },
+      headers: { 'Content-Type': 'text/plain', 'Accept-Language': locale.value },
       body: sourceToVisualize,
       signal: controller.signal,
     })
@@ -159,6 +159,9 @@ watch(locale, (selectedLocale) => {
     'content',
     translate(selectedLocale, 'appDescription'),
   )
+  // the texts of the errors come from the backend in the requested language; the source has not changed since
+  // (a change clears the errors), so requesting the same model again yields them in the selected language
+  if (parseErrors.value.length > 0) void visualize()
 })
 
 onMounted(() => {
