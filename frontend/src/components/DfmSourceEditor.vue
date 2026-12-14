@@ -3,9 +3,9 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { basicSetup, EditorView } from 'codemirror'
 import { indentWithTab } from '@codemirror/commands'
 import { foldService, StreamLanguage } from '@codemirror/language'
-import { lintGutter, setDiagnostics } from '@codemirror/lint'
-import { countColumn, EditorState } from '@codemirror/state'
-import { keymap } from '@codemirror/view'
+import { setDiagnostics } from '@codemirror/lint'
+import { countColumn, EditorState, RangeSet, StateEffect, StateField } from '@codemirror/state'
+import { GutterMarker, keymap, lineNumberMarkers } from '@codemirror/view'
 import { toDiagnostics } from '../diagnostics'
 import { translate, type Locale, type TranslationKey } from '../i18n'
 import type { ParseError } from '../types'
@@ -21,6 +21,51 @@ const emit = defineEmits<{
 const host = ref<HTMLDivElement | null>(null)
 const importError = ref<TranslationKey | null>(null)
 let editor: EditorView | undefined
+
+class ErrorLineMarker extends GutterMarker {
+  readonly messages: string[]
+
+  constructor(messages: string[]) {
+    super()
+    this.messages = messages
+  }
+
+  eq(other: ErrorLineMarker) {
+    return this.messages.length === other.messages.length
+      && this.messages.every((message, index) => message === other.messages[index])
+  }
+
+  toDOM() {
+    const marker = document.createElement('span')
+    marker.className = 'cm-errorLineMarker'
+    marker.title = this.messages.join('\n')
+    marker.setAttribute('aria-label', this.messages.join('; '))
+    return marker
+  }
+}
+
+const setErrorLines = StateEffect.define<readonly ParseError[]>()
+const errorLineMarkers = StateField.define<RangeSet<GutterMarker>>({
+  create: () => RangeSet.empty,
+  update(markers, transaction) {
+    if (transaction.docChanged) markers = RangeSet.empty
+    for (const effect of transaction.effects) {
+      if (!effect.is(setErrorLines)) continue
+      const byLine = new Map<number, string[]>()
+      for (const error of effect.value) {
+        if (!Number.isInteger(error.line) || error.line == null || error.line < 1
+          || error.line > transaction.state.doc.lines) continue
+        const messages = byLine.get(error.line) ?? []
+        messages.push(error.message)
+        byLine.set(error.line, messages)
+      }
+      markers = RangeSet.of(Array.from(byLine, ([line, messages]) =>
+        new ErrorLineMarker(messages).range(transaction.state.doc.line(line).from)), true)
+    }
+    return markers
+  },
+  provide: (field) => lineNumberMarkers.from(field),
+})
 
 // markers in front of a level name, e.g. {descriptive} zipCode
 const LEVEL_MARKERS = new Set(['descriptive', 'shared', 'cross'])
@@ -186,7 +231,11 @@ watch(() => props.modelValue, (value) => {
 
 function markErrors() {
   if (!editor) return
-  editor.dispatch(setDiagnostics(editor.state, toDiagnostics(editor.state.doc, props.errors ?? [])))
+  const errors = props.errors ?? []
+  editor.dispatch(
+    setDiagnostics(editor.state, toDiagnostics(editor.state.doc, errors)),
+    { effects: setErrorLines.of(errors) },
+  )
 }
 
 watch(() => props.errors, (errors, previous) => {
@@ -217,7 +266,7 @@ onMounted(() => {
         keymap.of([indentWithTab]),
         dfmLanguage,
         indentationFolding,
-        lintGutter(),
+        errorLineMarkers,
         EditorView.updateListener.of((update) => {
           if (update.docChanged) emit('update:modelValue', update.state.doc.toString())
         }),
@@ -227,6 +276,14 @@ onMounted(() => {
           '.cm-content': { padding: '16px 0' },
           '.cm-gutters': { backgroundColor: '#f8fafc', border: 'none' },
           '.cm-lineNumbers .cm-gutterElement': { padding: '0 8px 0 14px' },
+          '.cm-errorLineMarker': {
+            display: 'inline-block',
+            width: '8px',
+            height: '8px',
+            borderRadius: '50%',
+            backgroundColor: '#dc2626',
+            verticalAlign: 'middle',
+          },
           '.cm-foldGutter .cm-gutterElement': {
             padding: '0 10px 0 2px',
             cursor: 'pointer',

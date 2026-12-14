@@ -777,13 +777,13 @@ test('marks the errors in the editor and removes the markers when the text chang
 
   const marks = page.locator('.cm-lintRange-error')
   await expect(marks).toHaveText(['b', 'e'])
-  await expect(page.locator('.cm-lint-marker-error')).toHaveCount(1)
+  await expect(page.locator('.cm-lineNumbers .cm-errorLineMarker')).toHaveCount(1)
   await marks.first().hover()
   await expect(page.locator('.cm-tooltip-lint')).toContainText('First error')
 
   await page.locator('.cm-content').fill('fact F { };')
   await expect(marks).toHaveCount(0)
-  await expect(page.locator('.cm-lint-marker-error')).toHaveCount(0)
+  await expect(page.locator('.cm-errorLineMarker')).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -806,7 +806,52 @@ test('marks a word, a single character or the last token before the end', async 
   await page.getByRole('button', { name: 'Ausführen' }).click()
 
   await expect(page.locator('.cm-lintRange-error')).toHaveText(['Revenue', '{', 'Day', ';'])
-  await expect(page.locator('.cm-lint-marker-error')).toHaveCount(4)
+  await expect(page.locator('.cm-lineNumbers .cm-errorLineMarker')).toHaveCount(4)
+})
+
+test('replaces only error line numbers and restores them when errors clear', async ({ page }) => {
+  const graph = scenarios.find((scenario) => scenario.name === 'purchase')!.graph
+  let hasErrors = true
+  await page.route('**/api/dfm/parse', async (route) => {
+    await route.fulfill({
+      status: hasErrors ? 400 : 200,
+      contentType: 'application/json',
+      body: JSON.stringify(hasErrors ? {
+        errors: [
+          { message: 'First error', line: 2, column: 1 },
+          { message: 'Another error', line: 2, column: 2 },
+          { message: 'Empty line', line: 10, column: 1 },
+          { message: 'Error without position' },
+          { message: 'Invalid line', line: 99, column: 1 },
+        ],
+      } : graph),
+    })
+  })
+  await page.goto('/')
+  await page.locator('.cm-content').fill(['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', '', 'eleven'].join('\n'))
+  const lineNumbers = page.locator('.cm-lineNumbers .cm-gutterElement:visible')
+  const gutter = page.locator('.cm-lineNumbers')
+  const widthBefore = (await gutter.boundingBox())!.width
+  await expect(lineNumbers).toHaveText(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'])
+
+  await page.getByRole('button', { name: 'Ausführen' }).click()
+  await expect(page.locator('.cm-lintGutter')).toHaveCount(0)
+  await expect(lineNumbers).toHaveText(['1', '', '3', '4', '5', '6', '7', '8', '9', '', '11'])
+  await expect(lineNumbers.nth(1).locator('.cm-errorLineMarker')).toHaveAttribute('title', 'First error\nAnother error')
+  await expect(lineNumbers.nth(9).locator('.cm-errorLineMarker')).toHaveAttribute('title', 'Empty line')
+  expect((await gutter.boundingBox())!.width).toBe(widthBefore)
+
+  hasErrors = false
+  await page.getByRole('button', { name: 'Ausführen' }).click()
+  await expect(page.locator('.cm-errorLineMarker')).toHaveCount(0)
+  await expect(lineNumbers).toHaveText(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'])
+
+  hasErrors = true
+  await page.getByRole('button', { name: 'Ausführen' }).click()
+  await expect(page.locator('.cm-errorLineMarker')).toHaveCount(2)
+  await page.locator('.cm-content').fill('corrected\nmodel')
+  await expect(page.locator('.cm-errorLineMarker')).toHaveCount(0)
+  await expect(lineNumbers).toHaveText(['1', '2'])
 })
 
 test('does not mark errors that were reported for an earlier text', async ({ page }) => {
@@ -828,6 +873,7 @@ test('does not mark errors that were reported for an earlier text', async ({ pag
 
   await expect(page.getByRole('alert')).toContainText('Outdated error')
   await expect(page.locator('.cm-lintRange-error')).toHaveCount(0)
+  await expect(page.locator('.cm-errorLineMarker')).toHaveCount(0)
 })
 
 test('rejects a multiple recursive connection returned by an older backend', async ({ page }) => {
