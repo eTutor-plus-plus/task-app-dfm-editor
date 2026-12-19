@@ -803,6 +803,34 @@ test('lists all parse errors returned by the backend', async ({ page }) => {
   await expect(page.locator('.status-indicator')).toHaveText('DFM contains 3 errors')
 })
 
+test('marks exact ranges and end-of-line insertions without displaying source or correction excerpts', async ({ page }) => {
+  await page.route('**/api/dfm/parse', route => route.fulfill({
+    status: 400,
+    json: {
+      errors: [
+        { message: 'Replace', line: 2, column: 5, endLine: 2, endColumn: 8,
+          sourceFragment: 'Rev', suggestedCorrection: '<b>new</b>' },
+        { message: 'Insert', line: 10, column: 14, endLine: 10, endColumn: 14,
+          code: 'EXPECTED_SEMICOLON_CONNECTION', suggestedCorrection: ';' },
+      ],
+    },
+  }))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Ausführen' }).click()
+  await expect(page.locator('.cm-lintRange-error')).toHaveText(['Rev'])
+  await expect(page.locator('.cm-line').nth(9).locator('.cm-lintPoint-error')).toHaveCount(1)
+  const alert = page.getByRole('alert')
+  await expect(alert).not.toContainText('Rev')
+  await expect(alert).not.toContainText('new')
+  await expect(alert).not.toContainText('Korrekturvorschlag:')
+  await expect(alert.locator('b')).toHaveCount(0)
+  await page.locator('.cm-lintRange-error').hover()
+  await expect(page.locator('.cm-tooltip-lint')).toContainText('Replace')
+  await expect(page.locator('.cm-tooltip-lint')).not.toContainText('new')
+  await page.getByRole('button', { name: 'English' }).click()
+  await expect(alert).not.toContainText('Suggested correction:')
+})
+
 test('marks the errors in the editor and removes the markers when the text changes', async ({ page }) => {
   await page.route('**/api/dfm/parse', async (route) => {
     await route.fulfill({
@@ -851,7 +879,7 @@ test('marks a word, a single character or the last token before the end', async 
   await page.goto('/')
   await page.getByRole('button', { name: 'Ausführen' }).click()
 
-  await expect(page.locator('.cm-lintRange-error')).toHaveText(['Revenue', '{', 'Day', ';'])
+  await expect(page.locator('.cm-lintRange-error')).toHaveText(['Revenue', '{', 'Time', ';'])
   await expect(page.locator('.cm-lineNumbers .cm-errorLineMarker')).toHaveCount(4)
 })
 
@@ -974,7 +1002,7 @@ test.describe('with the real backend', () => {
     expect(response.status()).toBe(400)
     const { errors } = await response.json()
     expect(errors.map((error: { line: number, column: number }) => [error.line, error.column]))
-      .toEqual([[1, 12], [1, 20]])
+      .toEqual([[1, 11], [1, 19]])
   })
 
   test('returns the errors in the requested language', async ({ request }) => {
@@ -984,9 +1012,23 @@ test.describe('with the real backend', () => {
     })
     const message = async (language?: string) => (await (await send(language)).json()).errors[0].message
 
-    expect(await message()).toBe("Expected ';' after fact field. At token b.")
-    expect(await message('en')).toBe("Expected ';' after fact field. At token b.")
-    expect(await message('de')).toBe("Nach dem Faktfeld wurde ';' erwartet. Beim Token b.")
+    expect(await message()).toBe("Expected ';' after fact field.")
+    expect(await message('en')).toBe("Expected ';' after fact field.")
+    expect(await message('de')).toBe("Nach dem Faktfeld wurde ';' erwartet.")
+  })
+
+  test('locates a missing connection semicolon before trailing blank lines', async ({ page }) => {
+    await renderModel(page, 'fact Sales {\n profit;\n {descriptive} accountant;\n};\n'
+      + 'dimension customer {\n customer (-[customerCity]-) {shared} city;\n};\nSales - customer\n\n')
+    const alert = page.getByRole('alert')
+    await expect(alert).toContainText("Fakt 'Sales'")
+    await expect(alert).toContainText("Dimension 'customer'")
+    await expect(alert).toContainText('Zeile 8, Spalte 17')
+    await expect(alert.locator('code')).toHaveText('Sales - customer;')
+    await expect(page.locator('.cm-line').nth(7).locator('.cm-lintPoint-error')).toHaveCount(1)
+    await page.getByRole('button', { name: 'English' }).click()
+    await expect(alert).toContainText('must end with a semicolon')
+    await expect(alert).not.toContainText('Suggested correction:')
   })
 
   test('renders the Purchase model end to end through the dev proxy', async ({ page }) => {

@@ -4,6 +4,6 @@ hierarchy employee {
   employee - region;
 };
 dimension employee { {shared} employee; };
-dimension manager { {shared} employee; };
+dimension manager { manager - {shared} employee; };
 Sales -[worker]- employee;
 Sales -[manager]- manager;

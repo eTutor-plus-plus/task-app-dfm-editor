@@ -2,16 +2,16 @@ fact Project {
   duration;
   noOfPublications;
 };
-dimension PartnerInstitution {
+dimension partnerInstitutionName {
   partnerInstitutionName - partnerInstitutionCountry;
 };
-dimension FundingAgency {
+dimension fundingAgencyName {
   fundingAgencyName - fundingAgencyCountry;
 };
-dimension Start {
+dimension startMonth {
   startMonth - startYear;
 };
-dimension End {
+dimension endMonth {
   endMonth - endYear;
 };
 dimension Professor {
@@ -25,8 +25,8 @@ dimension Professor {
   professor - habilitationYear;
   professor - instituteName - schoolName;
 };
-Project - PartnerInstitution;
-Project - FundingAgency;
-Project - Start;
-Project - End;
+Project - partnerInstitutionName;
+Project - fundingAgencyName;
+Project - startMonth;
+Project - endMonth;
 Project -[principalInvestigator]- Professor;

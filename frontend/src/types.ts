@@ -26,6 +26,11 @@ export interface ParseError {
   message: string
   line?: number | null
   column?: number | null
+  code?: string | null
+  endLine?: number | null
+  endColumn?: number | null
+  sourceFragment?: string | null
+  suggestedCorrection?: string | null
 }
 
 export interface ParseErrorResponse {

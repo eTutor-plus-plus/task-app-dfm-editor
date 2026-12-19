@@ -15,8 +15,8 @@ class DfmGraphMapperTest {
     void mapsFactDimensionsAndHierarchyConnectionsToGraph() {
         var elements = new DfmParser().parse("""
             fact Sales { Revenue; {descriptive} Salesperson; };
-            dimension Time { Day = Month -> Year; Day - Week -> Year; };
-            Sales - Time;
+            dimension Day { Day = Month -> Year; Day - Week -> Year; };
+            Sales - Day;
             """);
 
         var graph = new DfmGraphMapper().map(elements);
@@ -83,8 +83,8 @@ class DfmGraphMapperTest {
     void mapsFactDimensionConnectionLabelToEdgeFromFact() {
         var elements = new DfmParser().parse("""
             fact Sales { Revenue; };
-            dimension Time { day - month; };
-            Sales -[soldat]- Time;
+            dimension day { day - month; };
+            Sales -[soldat]- day;
             """);
 
         var graph = new DfmGraphMapper().map(elements);
@@ -115,29 +115,29 @@ class DfmGraphMapperTest {
     }
 
     @Test
-    void connectsFactOnlyToFirstHierarchy() {
-        var elements = new DfmParser().parse("""
+    void rejectsAChainThatDoesNotStartWithTheDimensionName() {
+        var exception = assertThrows(DfmParseException.class, () -> new DfmParser().parse("""
             fact Sales { Revenue; };
             dimension Product { product - category; brand - label; };
             Sales - Product;
-            """);
+            """));
 
-        var graph = new DfmGraphMapper().map(elements);
-
-        assertTrue(hasEdge(graph, "Sales", "product"));
-        assertFalse(hasEdge(graph, "Sales", "brand"));
+        assertEquals(1, exception.getErrors().size());
+        assertTrue(exception.getErrors().get(0).message().contains("must start with the level 'Product'"),
+            exception.getMessage());
+        assertEquals(2, exception.getErrors().get(0).line());
     }
 
     @Test
     void keepsSameNamedLevelsSeparateBetweenDimensions() {
         var elements = new DfmParser().parse("""
             fact Purchase { quantity; };
-            dimension Payment { paymentDateTime - day - month - year; };
+            dimension paymentDateTime { paymentDateTime - day - month - year; };
             dimension PurchaseDateTime {
                 purchaseDateTime - day - month -> year;
                 purchaseDateTime - day - calendarWeek -> year;
             };
-            Purchase - Payment;
+            Purchase - paymentDateTime;
             Purchase - PurchaseDateTime;
             """);
 

@@ -5,7 +5,7 @@ fact Sales {
   {descriptive} comment;
 };
 
-dimension Time {
+dimension day {
   day - month - year;
 };
 
@@ -13,5 +13,5 @@ dimension Customer {
   customer -[livesIn]- city;
 };
 
-Sales -[bookedOn]- Time;
+Sales -[bookedOn]- day;
 Sales -[boughtBy]- Customer;

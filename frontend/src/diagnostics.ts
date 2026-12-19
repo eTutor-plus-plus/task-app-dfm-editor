@@ -20,10 +20,10 @@ function codePointBefore(doc: Text, position: number): string {
     : text.slice(-1)
 }
 
-// The backend reports the start of the offending token. The marker covers the word that starts there or, for other
+// Older backends report only the start of the offending token. The marker covers the word that starts there or, for other
 // tokens such as ';' or '}', the single character. Behind the end of a line or of the input nothing can be marked,
 // so the last visible token in front of that position is marked instead.
-function markerRange(doc: Text, lineNumber: number, column: number): { from: number; to: number } | null {
+function legacyRange(doc: Text, lineNumber: number, column: number): { from: number; to: number } | null {
   const line = doc.line(lineNumber)
   const start = Math.min(line.from + Math.max(column, 1) - 1, line.to)
   const character = start < line.to ? codePointAt(doc, start) : ''
@@ -47,6 +47,22 @@ function markerRange(doc: Text, lineNumber: number, column: number): { from: num
   return { from, to: end }
 }
 
+function reportedRange(doc: Text, error: ParseError) {
+  const { line, column, endLine, endColumn } = error
+  if (!line || !Number.isInteger(line) || line < 1 || line > doc.lines) return null
+  if (column && Number.isInteger(column) && column > 0
+    && endLine && Number.isInteger(endLine) && endLine >= line && endLine <= doc.lines
+    && endColumn && Number.isInteger(endColumn) && endColumn > 0) {
+    const start = doc.line(line)
+    const end = doc.line(endLine)
+    const from = start.from + column - 1
+    const to = end.from + endColumn - 1
+    // CodeMirror renders an empty range as an insertion point, including at EOL.
+    if (from <= start.to && to <= end.to && from <= to) return { from, to }
+  }
+  return legacyRange(doc, line, column && Number.isInteger(column) ? column : 1)
+}
+
 /**
  * Converts the errors reported by the backend into markers for the editor. Errors without a position are skipped;
  * they are only shown in the list of errors.
@@ -54,9 +70,9 @@ function markerRange(doc: Text, lineNumber: number, column: number): { from: num
 export function toDiagnostics(doc: Text, errors: readonly ParseError[]): Diagnostic[] {
   const diagnostics: Diagnostic[] = []
   for (const error of errors) {
-    if (!error.line || error.line < 1 || error.line > doc.lines) continue
-    const range = markerRange(doc, error.line, error.column ?? 1)
-    if (range) diagnostics.push({ ...range, severity: 'error', message: error.message })
+    const range = reportedRange(doc, error)
+    if (!range) continue
+    diagnostics.push({ ...range, severity: 'error', message: error.message })
   }
   return diagnostics
 }

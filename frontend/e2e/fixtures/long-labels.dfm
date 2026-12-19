@@ -3,8 +3,8 @@ fact InternationalShipmentTransaction {
   numberOfHandledContainers;
   {descriptive} responsibleLogisticsCoordinator;
 };
-dimension destinationInformation {
+dimension destinationHarbourTerminal {
   destinationHarbourTerminal - destinationMetropolitanArea - destinationFederalState - destinationCountryRegion;
   destinationHarbourTerminal - {descriptive} terminalOperatingCompanyName;
 };
-InternationalShipmentTransaction - destinationInformation;
+InternationalShipmentTransaction - destinationHarbourTerminal;

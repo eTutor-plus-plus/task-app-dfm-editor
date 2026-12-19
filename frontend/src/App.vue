@@ -14,7 +14,7 @@ const example = `fact Sales {
 };
 
 dimension Time {
-    Day - Month - Year;
+    Time - Day - Month - Year;
 };
 
 Sales - Time;
@@ -71,6 +71,11 @@ function isParseError(value: unknown): value is ParseError {
     && typeof value.message === 'string'
     && (!('line' in value) || value.line === null || typeof value.line === 'number')
     && (!('column' in value) || value.column === null || typeof value.column === 'number')
+    && (!('endLine' in value) || value.endLine === null || typeof value.endLine === 'number')
+    && (!('endColumn' in value) || value.endColumn === null || typeof value.endColumn === 'number')
+    && (!('code' in value) || value.code === null || typeof value.code === 'string')
+    && (!('sourceFragment' in value) || value.sourceFragment === null || typeof value.sourceFragment === 'string')
+    && (!('suggestedCorrection' in value) || value.suggestedCorrection === null || typeof value.suggestedCorrection === 'string')
 }
 
 function isParseErrorResponse(value: unknown): value is ParseErrorResponse {

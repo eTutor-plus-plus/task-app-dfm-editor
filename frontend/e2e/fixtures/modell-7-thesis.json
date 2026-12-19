@@ -11,8 +11,8 @@
       ]
     },
     {
-      "id": "dimension-0-level-thesis",
-      "label": "thesis",
+      "id": "dimension-0-level-thesisDetails",
+      "label": "thesisDetails",
       "type": "LEVEL",
       "optional": false,
       "details": []
@@ -175,41 +175,41 @@
   "edges": [
     {
       "source": "fact-0",
-      "target": "dimension-0-level-thesis",
+      "target": "dimension-0-level-thesisDetails",
       "connectionType": "SIMPLE",
       "optional": false,
       "label": null
     },
     {
-      "source": "dimension-0-level-thesis",
+      "source": "dimension-0-level-thesisDetails",
       "target": "dimension-0-level-ects",
       "connectionType": "SIMPLE",
       "optional": false,
       "label": null
     },
     {
-      "source": "dimension-0-level-thesis",
+      "source": "dimension-0-level-thesisDetails",
       "target": "hierarchy-month-level-month",
       "connectionType": "SIMPLE",
       "optional": false,
       "label": "started"
     },
     {
-      "source": "dimension-0-level-thesis",
+      "source": "dimension-0-level-thesisDetails",
       "target": "hierarchy-month-level-month",
       "connectionType": "SIMPLE",
       "optional": false,
       "label": "handedIn"
     },
     {
-      "source": "dimension-0-level-thesis",
+      "source": "dimension-0-level-thesisDetails",
       "target": "hierarchy-month-level-month",
       "connectionType": "SIMPLE",
       "optional": false,
       "label": "graded"
     },
     {
-      "source": "dimension-0-level-thesis",
+      "source": "dimension-0-level-thesisDetails",
       "target": "dimension-0-level-matriculationNo",
       "connectionType": "SIMPLE",
       "optional": false,
@@ -237,7 +237,7 @@
       "label": null
     },
     {
-      "source": "dimension-0-level-thesis",
+      "source": "dimension-0-level-thesisDetails",
       "target": "dimension-0-level-curriculumName",
       "connectionType": "SIMPLE",
       "optional": false,
@@ -265,7 +265,7 @@
       "label": null
     },
     {
-      "source": "dimension-0-level-thesis",
+      "source": "dimension-0-level-thesisDetails",
       "target": "dimension-0-level-professorEmployeeNo",
       "connectionType": "SIMPLE",
       "optional": false,

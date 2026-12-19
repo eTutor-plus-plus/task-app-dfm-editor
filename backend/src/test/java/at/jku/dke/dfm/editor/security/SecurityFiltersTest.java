@@ -36,7 +36,7 @@ class SecurityFiltersTest {
     @Test
     void rejectsMultipleRecursiveConnectionWithPosition() throws Exception {
         mockMvc.perform(post("/api/dfm/parse").contentType(MediaType.TEXT_PLAIN)
-                .content("dimension D {\n  a =[role]= a;\n};"))
+                .content("dimension a {\n  a =[role]= a;\n};"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors.length()").value(1))
             .andExpect(jsonPath("$.errors[0].line").value(2))
@@ -46,7 +46,7 @@ class SecurityFiltersTest {
     @Test
     void explainsHowToWriteARecursiveConnection() throws Exception {
         mockMvc.perform(post("/api/dfm/parse").contentType(MediaType.TEXT_PLAIN)
-                .content("dimension D {\n  a - a;\n};"))
+                .content("dimension a {\n  a - a;\n};"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors[0].message")
                 .value(org.hamcrest.Matchers.containsString("write 'a -> a'")))
@@ -61,8 +61,8 @@ class SecurityFiltersTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors.length()").value(3))
             .andExpect(jsonPath("$.errors[0].line").value(1))
-            .andExpect(jsonPath("$.errors[0].column").value(12))
-            .andExpect(jsonPath("$.errors[1].column").value(20))
+            .andExpect(jsonPath("$.errors[0].column").value(11))
+            .andExpect(jsonPath("$.errors[1].column").value(19))
             .andExpect(jsonPath("$.errors[2].line").value(2))
             .andExpect(jsonPath("$.errors[2].column").value(17))
             .andExpect(jsonPath("$.errors[0].message")
@@ -73,9 +73,14 @@ class SecurityFiltersTest {
     void returnsEnglishErrorsWithoutLanguageHeader() throws Exception {
         mockMvc.perform(post("/api/dfm/parse").contentType(MediaType.TEXT_PLAIN).content("fact F { a b; };"))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.errors[0].message").value("Expected ';' after fact field. At token b."))
+            .andExpect(jsonPath("$.errors[0].message").value("Expected ';' after fact field."))
+            .andExpect(jsonPath("$.errors[0].code").value("EXPECTED_SEMICOLON_FACT_FIELD"))
+            .andExpect(jsonPath("$.errors[0].endLine").value(1))
+            .andExpect(jsonPath("$.errors[0].endColumn").value(11))
+            .andExpect(jsonPath("$.errors[0].sourceFragment").value("a b;"))
+            .andExpect(jsonPath("$.errors[0].suggestedCorrection").value("a; b;"))
             .andExpect(jsonPath("$.errors[0].line").value(1))
-            .andExpect(jsonPath("$.errors[0].column").value(12));
+            .andExpect(jsonPath("$.errors[0].column").value(11));
     }
 
     @ParameterizedTest
@@ -86,9 +91,9 @@ class SecurityFiltersTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors.length()").value(2))
             .andExpect(jsonPath("$.errors[0].message")
-                .value("Nach dem Faktfeld wurde ';' erwartet. Beim Token b."))
+                .value("Nach dem Faktfeld wurde ';' erwartet."))
             .andExpect(jsonPath("$.errors[0].line").value(1))
-            .andExpect(jsonPath("$.errors[0].column").value(12));
+            .andExpect(jsonPath("$.errors[0].column").value(11));
     }
 
     @ParameterizedTest
@@ -97,7 +102,7 @@ class SecurityFiltersTest {
         mockMvc.perform(post("/api/dfm/parse").contentType(MediaType.TEXT_PLAIN)
                 .header("Accept-Language", header).content("fact F { a b; };"))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.errors[0].message").value("Expected ';' after fact field. At token b."));
+            .andExpect(jsonPath("$.errors[0].message").value("Expected ';' after fact field."));
     }
 
     @Test
@@ -105,7 +110,9 @@ class SecurityFiltersTest {
         mockMvc.perform(post("/api/dfm/parse").contentType(MediaType.TEXT_PLAIN)
                 .header("Accept-Language", "de").content("  "))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.errors[0].message").value("Die DFM-Eingabe darf nicht leer sein."));
+            .andExpect(jsonPath("$.errors[0].code").value("EMPTY_INPUT"))
+            .andExpect(jsonPath("$.errors[0].message")
+                .value("Die DFM-Eingabe darf nicht leer sein. Geben Sie eine Deklaration ein, nicht nur Leerzeichen oder Kommentare."));
         mockMvc.perform(post("/api/dfm/parse").contentType(MediaType.TEXT_PLAIN)
                 .header("Accept-Language", "de").content("x".repeat(101)))
             .andExpect(status().isPayloadTooLarge());
@@ -117,6 +124,10 @@ class SecurityFiltersTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors.length()").value(1))
             .andExpect(jsonPath("$.errors[0].line").doesNotExist())
-            .andExpect(jsonPath("$.errors[0].column").doesNotExist());
+            .andExpect(jsonPath("$.errors[0].column").doesNotExist())
+            .andExpect(jsonPath("$.errors[0].endLine").doesNotHaveJsonPath())
+            .andExpect(jsonPath("$.errors[0].endColumn").doesNotHaveJsonPath())
+            .andExpect(jsonPath("$.errors[0].sourceFragment").doesNotHaveJsonPath())
+            .andExpect(jsonPath("$.errors[0].suggestedCorrection").doesNotHaveJsonPath());
     }
 }

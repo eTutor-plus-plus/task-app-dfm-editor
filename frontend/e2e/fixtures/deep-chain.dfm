@@ -1,5 +1,5 @@
 fact Event { count; };
-dimension timeline {
+dimension second {
   second - minute - hour - day - week - month - quarter - year - decade;
 };
-Event - timeline;
+Event - second;

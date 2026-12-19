@@ -1,12 +1,14 @@
 {
   "nodes": [
     { "id": "fact-0", "label": "Sales", "type": "FACT", "optional": false, "details": ["profit"] },
+    { "id": "dimension-1-level-manager", "label": "manager", "type": "LEVEL", "optional": false, "details": [] },
     { "id": "hierarchy-employee-level-employee", "label": "employee", "type": "SHARED", "optional": false, "details": [] },
     { "id": "hierarchy-employee-level-region", "label": "region", "type": "LEVEL", "optional": false, "details": [] }
   ],
   "edges": [
     { "source": "fact-0", "target": "hierarchy-employee-level-employee", "connectionType": "SIMPLE", "optional": false, "label": "worker" },
-    { "source": "fact-0", "target": "hierarchy-employee-level-employee", "connectionType": "SIMPLE", "optional": false, "label": "manager" },
+    { "source": "fact-0", "target": "dimension-1-level-manager", "connectionType": "SIMPLE", "optional": false, "label": "manager" },
+    { "source": "dimension-1-level-manager", "target": "hierarchy-employee-level-employee", "connectionType": "SIMPLE", "optional": false, "label": null },
     { "source": "hierarchy-employee-level-employee", "target": "hierarchy-employee-level-employee", "connectionType": "CONVERGENCE", "optional": false, "label": "supervisor" },
     { "source": "hierarchy-employee-level-employee", "target": "hierarchy-employee-level-region", "connectionType": "SIMPLE", "optional": false, "label": null }
   ]

@@ -1,3 +1,3 @@
 fact Empty { };
-dimension time { day - month; };
-Empty - time;
+dimension day { day - month; };
+Empty - day;

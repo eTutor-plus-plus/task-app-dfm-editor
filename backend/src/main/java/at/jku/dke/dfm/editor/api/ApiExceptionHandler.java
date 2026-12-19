@@ -2,6 +2,7 @@ package at.jku.dke.dfm.editor.api;
 
 import at.jku.dke.dfm.core.parser.DfmParseException;
 import at.jku.dke.dfm.editor.security.RequestSizeLimitFilter;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -28,7 +29,12 @@ public class ApiExceptionHandler {
             .map(error -> new ParseError(
                 error.message(locale),
                 error.line() > 0 ? error.line() : null,
-                error.column() > 0 ? error.column() : null))
+                error.column() > 0 ? error.column() : null,
+                error.code(),
+                error.endLine() > 0 ? error.endLine() : null,
+                error.endColumn() > 0 ? error.endColumn() : null,
+                error.sourceFragment(),
+                error.suggestedCorrection()))
             .toList()));
     }
 
@@ -58,12 +64,14 @@ public class ApiExceptionHandler {
             .body(ParseErrors.of(german ? "Interner Serverfehler." : "Internal server error."));
     }
 
-    public record ParseError(String message, Integer line, Integer column) {
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ParseError(String message, Integer line, Integer column, String code,
+                             Integer endLine, Integer endColumn, String sourceFragment, String suggestedCorrection) {
     }
 
     public record ParseErrors(List<ParseError> errors) {
         static ParseErrors of(String message) {
-            return new ParseErrors(List.of(new ParseError(message, null, null)));
+            return new ParseErrors(List.of(new ParseError(message, null, null, null, null, null, null, null)));
         }
     }
 }
