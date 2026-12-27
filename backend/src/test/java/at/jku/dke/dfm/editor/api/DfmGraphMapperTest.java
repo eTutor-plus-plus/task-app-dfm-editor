@@ -115,17 +115,17 @@ class DfmGraphMapperTest {
     }
 
     @Test
-    void rejectsAChainThatDoesNotStartWithTheDimensionName() {
-        var exception = assertThrows(DfmParseException.class, () -> new DfmParser().parse("""
+    void mapsChainsStartingWithDifferentLevels() {
+        var elements = new DfmParser().parse("""
             fact Sales { Revenue; };
             dimension Product { product - category; brand - label; };
             Sales - Product;
-            """));
+            """);
 
-        assertEquals(1, exception.getErrors().size());
-        assertTrue(exception.getErrors().get(0).message().contains("must start with the level 'Product'"),
-            exception.getMessage());
-        assertEquals(2, exception.getErrors().get(0).line());
+        var graph = new DfmGraphMapper().map(elements);
+        assertTrue(hasEdge(graph, "Sales", "product"));
+        assertTrue(hasEdge(graph, "brand", "label"));
+        assertFalse(hasEdge(graph, "Sales", "brand"));
     }
 
     @Test
