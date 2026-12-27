@@ -73,7 +73,7 @@ class SecurityFiltersTest {
     void returnsEnglishErrorsWithoutLanguageHeader() throws Exception {
         mockMvc.perform(post("/api/dfm/parse").contentType(MediaType.TEXT_PLAIN).content("fact F { a b; };"))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.errors[0].message").value("Expected ';' after fact field."))
+            .andExpect(jsonPath("$.errors[0].message").value("Expected ';' after the fact field."))
             .andExpect(jsonPath("$.errors[0].code").value("EXPECTED_SEMICOLON_FACT_FIELD"))
             .andExpect(jsonPath("$.errors[0].endLine").value(1))
             .andExpect(jsonPath("$.errors[0].endColumn").value(11))
@@ -91,7 +91,7 @@ class SecurityFiltersTest {
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errors.length()").value(2))
             .andExpect(jsonPath("$.errors[0].message")
-                .value("Nach dem Faktfeld wurde ';' erwartet."))
+                .value("Nach dem Faktfeld fehlt ';'."))
             .andExpect(jsonPath("$.errors[0].line").value(1))
             .andExpect(jsonPath("$.errors[0].column").value(11));
     }
@@ -102,7 +102,7 @@ class SecurityFiltersTest {
         mockMvc.perform(post("/api/dfm/parse").contentType(MediaType.TEXT_PLAIN)
                 .header("Accept-Language", header).content("fact F { a b; };"))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.errors[0].message").value("Expected ';' after fact field."));
+            .andExpect(jsonPath("$.errors[0].message").value("Expected ';' after the fact field."));
     }
 
     @Test

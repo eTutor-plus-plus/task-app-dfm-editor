@@ -1022,9 +1022,9 @@ test.describe('with the real backend', () => {
     })
     const message = async (language?: string) => (await (await send(language)).json()).errors[0].message
 
-    expect(await message()).toBe("Expected ';' after fact field.")
-    expect(await message('en')).toBe("Expected ';' after fact field.")
-    expect(await message('de')).toBe("Nach dem Faktfeld wurde ';' erwartet.")
+    expect(await message()).toBe("Expected ';' after the fact field.")
+    expect(await message('en')).toBe("Expected ';' after the fact field.")
+    expect(await message('de')).toBe("Nach dem Faktfeld fehlt ';'.")
   })
 
   test('locates a missing connection semicolon before trailing blank lines', async ({ page }) => {
