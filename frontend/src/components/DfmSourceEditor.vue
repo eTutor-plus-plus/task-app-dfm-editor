@@ -74,7 +74,7 @@ const dfmLanguage = StreamLanguage.define({
   token(stream) {
     if (stream.eatSpace()) return null
     if (stream.match(/\/\/.*/)) return 'comment'
-    if (stream.match(/\b(?:fact|dimension|hierarchy|descriptive|shared|cross)\b/i)) return 'keyword'
+    if (stream.match(/\b(?:fact|dimension|hierarchy|descriptive|shared|cross)\b/)) return 'keyword'
     if (stream.match(/\[[A-Za-z0-9_]*\]/)) return 'string'
     if (stream.match(/->|[-=]/)) return 'operator'
     if (stream.match(/[{}();]/)) return 'bracket'
@@ -146,7 +146,7 @@ function prettifyDfm(source: string) {
       continue
     }
 
-    if (token === '{' && LEVEL_MARKERS.has(tokens[index + 1]?.toLowerCase() ?? '') && tokens[index + 2] === '}') {
+    if (token === '{' && LEVEL_MARKERS.has(tokens[index + 1] ?? '') && tokens[index + 2] === '}') {
       startLine()
       if (output.length > 0 && !output.endsWith(' ') && !output.endsWith('\n')) output += ' '
       output += `{${tokens[index + 1]}}`

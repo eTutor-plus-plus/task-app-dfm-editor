@@ -632,6 +632,16 @@ test('formats shared and cross levels like descriptive levels', async ({ page })
   ].join('\n'))
 })
 
+test('highlights only lowercase DFM keywords', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('.cm-content').fill('fact F { FACT; };')
+  const keywords = await page.locator('.cm-line').first().locator('span').evaluateAll((spans) => {
+    const keyword = spans.find((span) => span.textContent === 'fact')
+    return keyword ? spans.filter((span) => span.className === keyword.className).map((span) => span.textContent) : []
+  })
+  expect(keywords).toEqual(['fact'])
+})
+
 test('preserves optional and multiple fact connections when formatting', async ({ page }) => {
   await page.goto('/')
   await page.locator('.cm-content').fill('fact F{m;};dimension D{d;};F(-[shipping]-)D;F=[billing]=D;')
