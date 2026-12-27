@@ -1,0 +1,111 @@
+{
+  "nodes": [
+    {
+      "id": "dimension-0-level-course",
+      "label": "course",
+      "type": "LEVEL",
+      "optional": false,
+      "details": []
+    },
+    {
+      "id": "dimension-0-level-courseType",
+      "label": "courseType",
+      "type": "LEVEL",
+      "optional": false,
+      "details": []
+    },
+    {
+      "id": "dimension-0-level-name",
+      "label": "name",
+      "type": "DESCRIPTIVE",
+      "optional": false,
+      "details": []
+    },
+    {
+      "id": "dimension-0-level-workload",
+      "label": "workload",
+      "type": "DESCRIPTIVE",
+      "optional": false,
+      "details": []
+    },
+    {
+      "id": "dimension-0-level-hoursPerWeek",
+      "label": "hoursPerWeek",
+      "type": "DESCRIPTIVE",
+      "optional": false,
+      "details": []
+    },
+    {
+      "id": "dimension-1-level-w",
+      "label": "w",
+      "type": "LEVEL",
+      "optional": false,
+      "details": []
+    },
+    {
+      "id": "hierarchy-curriculum-level-curriculum",
+      "label": "curriculum",
+      "type": "CROSS",
+      "optional": false,
+      "details": []
+    },
+    {
+      "id": "hierarchy-curriculum-level-school",
+      "label": "school",
+      "type": "LEVEL",
+      "optional": false,
+      "details": []
+    }
+  ],
+  "edges": [
+    {
+      "source": "dimension-0-level-course",
+      "target": "dimension-0-level-courseType",
+      "connectionType": "SIMPLE",
+      "optional": false,
+      "label": null
+    },
+    {
+      "source": "dimension-0-level-course",
+      "target": "dimension-0-level-name",
+      "connectionType": "SIMPLE",
+      "optional": false,
+      "label": null
+    },
+    {
+      "source": "dimension-0-level-course",
+      "target": "dimension-0-level-workload",
+      "connectionType": "SIMPLE",
+      "optional": false,
+      "label": null
+    },
+    {
+      "source": "dimension-0-level-course",
+      "target": "dimension-0-level-hoursPerWeek",
+      "connectionType": "SIMPLE",
+      "optional": false,
+      "label": null
+    },
+    {
+      "source": "dimension-0-level-courseType",
+      "target": "hierarchy-curriculum-level-curriculum",
+      "connectionType": "SIMPLE",
+      "optional": false,
+      "label": null
+    },
+    {
+      "source": "dimension-1-level-w",
+      "target": "hierarchy-curriculum-level-curriculum",
+      "connectionType": "SIMPLE",
+      "optional": false,
+      "label": null
+    },
+    {
+      "source": "hierarchy-curriculum-level-curriculum",
+      "target": "hierarchy-curriculum-level-school",
+      "connectionType": "SIMPLE",
+      "optional": false,
+      "label": null
+    }
+  ]
+}

@@ -513,6 +513,166 @@ const MAX_FAN = 150 * Math.PI / 180
 const PARALLEL_LENGTH_RATIO = 3
 const MIN_LENS_SPACING = 36
 
+// Trees are laid out one by one, so nothing has checked the edges that connect two of them, e.g. when dimensions
+// without a fact refer to the same hierarchy. Where such an edge runs into something, one of its trees is moved as a
+// whole to a free place near the other end. All other trees keep their position. Only used for models without a fact.
+function clearConnectionsBetweenTrees(
+  trees: SimNode[][],
+  edges: DfmEdge[],
+  links: SimLink[],
+  shiftOf: (edge: DfmEdge) => number,
+) {
+  const byId = new Map(trees.flat().map((node) => [node.id, node]))
+  const treeOf = new Map(trees.flatMap((members, index) => members.map((node) => [node.id, index] as const)))
+  const lines = edges.map((edge) => ({
+    edge,
+    source: byId.get(edge.source)!,
+    target: byId.get(edge.target)!,
+    from: treeOf.get(edge.source)!,
+    to: treeOf.get(edge.target)!,
+  }))
+  type Line = (typeof lines)[number]
+  const connections = lines.filter((line) => line.from !== line.to)
+  if (connections.length === 0) return
+
+  const touches = (line: Line, tree: number) => line.from === tree || line.to === tree
+  const isInside = (line: Line, tree: number) => line.from === tree && line.to === tree
+  const loops = links.filter((link) => isSelfLink(link))
+  const labelBox = ({ edge, source, target }: Line): Box => {
+    const center = edgeLabelCenter(edge, source, target, shiftOf(edge))
+    const halfWidth = edge.label!.length * 3.3 + 3
+    return { left: center.x - halfWidth, top: center.y - 9, right: center.x + halfWidth, bottom: center.y + 9 }
+  }
+
+  // Counts what a tree and its connections collide with; the inside of a single tree is already laid out.
+  const conflictsOf = (tree: number, limit = Infinity, padding = 4) => {
+    let conflicts = 0
+    const nodes = [...byId.values()].map((node) => ({ node, tree: treeOf.get(node.id)!, box: nodeBox(node, padding) }))
+    const own = nodes.filter((item) => item.tree === tree)
+    const others = nodes.filter((item) => item.tree !== tree)
+    for (const first of own) {
+      for (const second of others) if (boxesOverlap(first.box, second.box)) conflicts += 1
+      if (conflicts > limit) return conflicts
+    }
+    const shapes = lines.map((line) => ({
+      line,
+      points: edgePoints(line.source, line.target, line.edge.parallelOffset),
+      label: line.edge.label ? labelBox(line) : undefined,
+    }))
+    const crosses = ({ source, target, edge }: Line, box: Box) =>
+      edgeCrossesBox(source, target, edge.parallelOffset, box)
+    for (const { line, label } of shapes) {
+      for (const item of nodes) {
+        if (!touches(line, tree) && item.tree !== tree) continue
+        if (isInside(line, item.tree)) continue
+        if (item.node !== line.source && item.node !== line.target && crosses(line, item.box)) conflicts += 1
+        if (label && boxesOverlap(label, item.box)) conflicts += 1
+      }
+      if (conflicts > limit) return conflicts
+    }
+    for (let i = 0; i < shapes.length; i += 1) {
+      const first = shapes[i]
+      for (let j = i + 1; j < shapes.length; j += 1) {
+        const second = shapes[j]
+        if (!touches(first.line, tree) && !touches(second.line, tree)) continue
+        if (first.line.from === first.line.to && isInside(second.line, first.line.from)) continue
+        if (first.label && crosses(second.line, first.label)) conflicts += 1
+        if (second.label && crosses(first.line, second.label)) conflicts += 1
+        if (first.label && second.label && boxesOverlap(first.label, second.label)) conflicts += 1
+        if (first.line.source === second.line.source && first.line.target === second.line.target) continue
+        if (edgesCross(first.points, second.points,
+          [first.line.source, first.line.target, second.line.source, second.line.target])) conflicts += 1
+      }
+      if (conflicts > limit) return conflicts
+    }
+    // the loop of a recursive hierarchy turns away from the edges of its level, also from those to other trees
+    for (const loop of loops) {
+      const node = loop.source as SimNode
+      const home = treeOf.get(node.id)!
+      const isConnected = connections.some((line) => touches(line, tree) && (line.source === node || line.target === node))
+      const area = selfLoopShape(node, links, loop.label, loop.parallelOffset).bounds
+      for (const item of nodes) {
+        if (item.node === node || (!isConnected && (item.tree === home || (item.tree !== tree && home !== tree)))) continue
+        if (boxesOverlap(area, item.box)) conflicts += 1
+      }
+      for (const { line, label } of shapes) {
+        if (!isConnected && (isInside(line, home) || (home !== tree && !touches(line, tree)))) continue
+        if (line.source !== node && line.target !== node && crosses(line, area)) conflicts += 1
+        if (label && boxesOverlap(area, label)) conflicts += 1
+      }
+    }
+    return conflicts
+  }
+
+  // Short connections are better, as are those that leave a node away from its other edges and its name.
+  const costOf = (tree: number) => connections.filter((line) => touches(line, tree)).reduce((sum, line) => {
+    const { source, target } = line
+    let cost = sum + Math.hypot(target.x! - source.x!, target.y! - source.y!)
+    for (const [node, other] of [[source, target], [target, source]]) {
+      const direction = Math.atan2(other.y! - node.y!, other.x! - node.x!)
+      const clearance = Math.min(Math.PI / 2, ...lines
+        .filter((neighbour) => neighbour !== line && (neighbour.source === node || neighbour.target === node))
+        .map((neighbour) => {
+          const end = neighbour.source === node ? neighbour.target : neighbour.source
+          const between = Math.atan2(end.y! - node.y!, end.x! - node.x!) - direction
+          return Math.abs(Math.atan2(Math.sin(between), Math.cos(between)))
+        }))
+      cost += (Math.PI / 2 - clearance) * 60
+      const halfName = node.label.length * 3.3 + 2
+      const name = { ...nodeBox(node), left: node.x! - halfName, top: node.y! + LEVEL_RADIUS, right: node.x! + halfName }
+      if (isCircle(node) && segmentCrossesBox(node.x!, node.y!, other.x!, other.y!, name)) cost += 60
+    }
+    return cost
+  }, 0)
+
+  const move = (tree: number, x: number, y: number) => trees[tree].forEach((node) => {
+    node.x = node.x! + x
+    node.y = node.y! + y
+  })
+
+  // the smaller trees move, the larger ones stay
+  const order = trees.map((_, index) => index)
+    .filter((tree) => connections.some((line) => touches(line, tree)))
+    .sort((first, second) => trees[first].length - trees[second].length || second - first)
+  for (let round = 0; round < 3; round += 1) {
+    let changed = false
+    for (const tree of order) {
+      // a tree only moves when something is really hit, not when it is merely close
+      if (conflictsOf(tree, 0, 0) === 0) continue
+      const current = conflictsOf(tree)
+      const anchor = trees[tree][0]
+      const startX = anchor.x!, startY = anchor.y!
+      const moveTo = (x: number, y: number) => move(tree, x - anchor.x!, y - anchor.y!)
+      let best = { conflicts: current, cost: Infinity, x: startX, y: startY }
+      for (const { edge, source, target, from } of connections.filter((line) => touches(line, tree))) {
+        const [inner, outer] = from === tree ? [source, target] : [target, source]
+        const shortest = Math.max(LEVEL_GAP, (edge.label?.length ?? 0) * 6.6 + 40,
+          PARALLEL_LENGTH_RATIO * Math.abs(edge.parallelOffset ?? 0))
+        for (let length = shortest; length <= Math.max(shortest, MAX_GAP); length += 30) {
+          for (let degrees = -90; degrees < 270; degrees += 15) {
+            const direction = degrees * Math.PI / 180
+            move(tree, outer.x! + Math.cos(direction) * length - inner.x!,
+              outer.y! + Math.sin(direction) * length - inner.y!)
+            const cost = costOf(tree)
+            if (best.conflicts === 0 && cost >= best.cost - 1e-6) continue
+            const conflicts = conflictsOf(tree, best.conflicts)
+            if (conflicts < best.conflicts || (conflicts === best.conflicts && conflicts < current && cost < best.cost - 1e-6)) {
+              best = { conflicts, cost, x: anchor.x!, y: anchor.y! }
+            }
+          }
+        }
+      }
+      if (best.conflicts < current) {
+        moveTo(best.x, best.y)
+        changed = true
+      } else {
+        moveTo(startX, startY)
+      }
+    }
+    if (!changed) break
+  }
+}
+
 // Places every tree around its root (a fact, or the head of a dimension without a fact).
 //
 // Each child of the root gets its own sector, so the dimensions of a fact surround it. Inside a sector every
@@ -1174,6 +1334,9 @@ function placeTrees(nodes: SimNode[], allEdges: DfmGraph['edges']) {
       node.y = (node.y ?? 0) + offsetY
     })
   })
+  if (!nodes.some((node) => node.type === 'FACT')) {
+    clearConnectionsBetweenTrees(trees.map(({ members }) => members), edges, resolvedLinks, shiftOf)
+  }
   // connections of a fact that were turned around for the layout
   for (const [edge, layoutEdge] of turned) {
     if (layoutEdge.parallelOffset !== undefined) edge.parallelOffset = -layoutEdge.parallelOffset
