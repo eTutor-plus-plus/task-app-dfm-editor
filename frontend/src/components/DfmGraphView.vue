@@ -236,6 +236,7 @@ async function exportPng() {
       'stroke-opacity',
       'stroke-linecap',
       'stroke-linejoin',
+      'paint-order',
       'font-family',
       'font-size',
       'font-weight',
